@@ -1,5 +1,5 @@
 // Run: npm test
-const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json') });
+const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json'), locations: require('../content/locations.json') });
 const clone = o => JSON.parse(JSON.stringify(o));
 const ok = (name, fn) => { fn(); console.log('ok  ' + name); };
 
@@ -16,7 +16,7 @@ ok('new gathering lines unlock, produce resources, and survive save loading', ()
   const s = E.newState(8);
   for (const skill of ['angling', 'farming', 'beastcraft', 'leyweaving']) {
     const nodes = Object.values(E.NODES).filter(n => n.skill === skill);
-    assert.equal(nodes.length, 10);
+    assert.equal(nodes.length, 30);
     assert.equal(nodes[0].levelReq, 1);
     assert.equal(E.start(s, nodes[0].id), null);
     E.advance(s, nodes[0].baseActionsRequired);
@@ -26,6 +26,24 @@ ok('new gathering lines unlock, produce resources, and survive save loading', ()
   const loaded = E.load(clone(s), 99);
   assert.deepEqual(loaded.xp, s.xp);
   assert.deepEqual(loaded.bank, s.bank);
+});
+ok('every gathering skill has five regions, thirty tasks and ten specialty resources', () => {
+  const places = new Set();
+  for (const skill of Object.values(E.SKILLS).filter(k => k.pillar === 'gathering').map(k => k.id)) {
+    const nodes = Object.values(E.NODES).filter(n => n.skill === skill);
+    assert(nodes.length >= 30, skill);
+    assert.equal(new Set(nodes.map(n => n.group)).size, 5, skill);
+    assert.equal(nodes.filter(n => n.id.endsWith('_special')).length, 10, skill);
+    assert.equal(new Set(nodes.map(n => n.place)).size, 10, skill);
+    for (const n of nodes) places.add(n.place);
+    for (const n of nodes.filter(n => n.id.endsWith('_rich'))) assert.equal(n.outputs[0][1], 2, n.id);
+    for (const n of nodes) {
+      assert(n.place, n.id);
+      assert(n.levelReq >= E.TIERS[n.tier - 1].lv, n.id);
+      assert(n.levelReq < (E.TIERS[n.tier]?.lv || E.MAX_LEVEL), n.id);
+    }
+  }
+  assert.equal(places.size, 60);
 });
 ok('every input is obtainable and gated no higher than its recipe', () => {
   for (const n of Object.values(E.NODES)) for (const [id] of [...n.inputs, ...n.outputs]) {

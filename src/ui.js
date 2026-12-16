@@ -11,7 +11,7 @@ const fmt = n => Math.floor(n).toLocaleString('en-US'), one = n => (Math.round(n
 const LOOK = {
   forestry: ['axe', '#7FB069', 'Fell timber across the realm. A better hatchet needs fewer swings for every log.'],
   quarrying: ['pickaxe', '#B08968', 'Break ore and coal from the rock. A better pickaxe needs fewer strikes.'],
-  angling: ['fish', '#5FA8D3', 'Fish the waters of the realm. A better rod lands each catch in fewer casts.'],
+  angling: ['fish', '#5FA8D3', 'Fish streams, lakes, and deep waters for catches across the realm.'],
   farming: ['leaf', '#8FD694', 'Harvest herbs from patches throughout the realm.'], beastcraft: ['paw', '#D9A566', 'Follow creature trails and collect hides.'], leyweaving: ['wisp', '#56CFE1', 'Draw essence from wisps along the ley lines.'],
   forging: ['hammer', '#C7D0D9', 'Smelt ore into bars, then hammer them into tools that speed up every other skill.'],
   artificing: ['gem', '#E9967A'], bowcraft: ['bow', '#D9A566'],
@@ -24,7 +24,7 @@ const LOOK = {
 };
 const PILLARS = { gathering: 'Gathering', artisan: 'Artisan', support: 'Support', combat: 'Combat', hybrid: 'Hybrid' };
 const TOOL_ICON = { hatchet: 'axe', pickaxe: 'pickaxe', hammer: 'hammer', rod: 'rod', skillet: 'pot' };
-const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], herb: ['leaf', 'materials'], hide: ['paw', 'materials'], essence: ['wisp', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
+const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], herb: ['leaf', 'materials'], hide: ['paw', 'materials'], essence: ['wisp', 'materials'], material: ['gem', 'materials'], seed: ['leaf', 'materials'], memory: ['wisp', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
 const VERB = { forestry: ['Start', 'Felling'], quarrying: ['Start', 'Mining'], angling: ['Start', 'Fishing'], farming: ['Start', 'Harvesting'], beastcraft: ['Start', 'Tracking'], leyweaving: ['Start', 'Weaving'], forging: ['Make', 'Forging'], provisioning: ['Cook', 'Cooking'] };
 const FRAME = ['slate', 'slate', 'verdigris', 'verdigris', 'bronze', 'bronze', 'cyan', 'cyan', 'gold', 'pinnacle'];
 
@@ -98,7 +98,7 @@ function head() {
 }
 function tabs() {
   const g = groupsOf(ui.skill);
-  put('r-tabs', g.length > 1 ? `<div class="tabs">${g.map(x => `<button class="${x === groupNow() ? 'on' : ''}" data-k="g-${x}" data-act="group" data-id="${x}" aria-pressed="${x === groupNow()}">${x}</button>`).join('')}</div>` : '');
+  put('r-tabs', g.length > 1 ? `<div class="tabs">${g.map(x => { const nodes = nodesOf(ui.skill).filter(n => n.group === x), unlocked = nodes.filter(n => E.canWork(S, n)).length; return `<button class="${x === groupNow() ? 'on' : ''}" data-k="g-${x}" data-act="group" data-id="${x}" aria-pressed="${x === groupNow()}">${x} <small>${unlocked}/${nodes.length}</small></button>`; }).join('')}</div>` : '');
   put('r-qty', artisan(ui.skill) ? `<div class="vtabs" role="group" aria-label="How many to make">${[[1, '1'], [10, '10'], [null, 'All']].map(([q, l]) => `<button class="${q === ui.qty ? 'on' : ''}" data-k="q${q}" data-act="qty" data-id="${q}" aria-pressed="${q === ui.qty}">${ui.skill === 'provisioning' ? `${l} ${q === 1 ? 'batch' : 'batches'}` : `Make ${l.toLowerCase()}`}</button>`).join('')}</div>` : '');
 }
 function live() {
@@ -111,7 +111,7 @@ function body() {
   const lv = E.level(S, ui.skill);
   put('r-body', `<div class="grid">${nodesOf(ui.skill).filter(n => n.group === groupNow()).map(n => {
     const lock = !E.canWork(S, n), on = S.act && S.act.node === n.id, can = E.hasInputs(S, n), out = E.ITEMS[n.outputs[0][0]], r = rates(n);
-    const row = lock ? `<div class="act-s">Unlocks at ${E.SKILLS[n.skill].name} ${n.levelReq}</div>`
+    const row = lock ? `<div class="act-s">Unlocks at ${E.SKILLS[n.skill].name} ${n.levelReq}${n.place ? ` · ${n.place}` : ''}</div>`
       : `<div class="act-s"><b class="cy">${fmt(r.xp)}</b> XP/hr · <b>${fmt(r.items)}</b> items/hr</div><div class="act-s"><b>${r.need}</b> actions${r.need < n.baseActionsRequired ? ` <s class="dim">${n.baseActionsRequired}</s>` : ''} · ${one(r.secs)} s · ${one(n.xpPerCompletion + r.need * n.xpPerAction)} XP ${n.burn ? 'a batch' : 'each'}</div>${n.burn ? `<div class="act-s">Heals ${out.heals} each · ${Math.round(E.burnChance(S, n) * 100)}% burn</div>` : n.place ? `<div class="act-s dim">${n.place}</div>` : ''}<div class="ios">${n.inputs.map(([id, q]) => `<span class="io" data-need="${id}" data-q="${q}">${svg(itemIcon(E.ITEMS[id]), E.ITEMS[id].color)}${E.ITEMS[id].name}<em></em></span>`).join('')}${n.inputs.length ? '<span class="arr">→</span>' : ''}<span class="io">${svg(itemIcon(out), out.color)}${n.outputs[0][1] > 1 ? n.outputs[0][1] + ' ' : ''}${out.name}</span></div>`;
     return `<div class="act ${on ? 'on' : ''} ${lock ? 'locked' : ''}"><div class="act-ic">${svg(nodeIcon(n), lock ? '#5B6068' : nodeTint(n))}</div><div class="act-m"><div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>${row}</div>${lock ? `<span class="lockic">${svg('lock')}</span>` : on ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.skill][0]}</button>`}</div>`;
   }).join('')}</div>`);

@@ -27,6 +27,7 @@ export interface TrainingNode {
   id: NodeId;
   skill: SkillId;
   group: string;                 // tab in the interface, such as "Hatchets"
+  place?: string;                // named gathering destination
   name: string;
   tier: number;                  // 1 to 10
   levelReq: number;              // 1 to 120
@@ -52,7 +53,7 @@ export interface Tool {
 
 interface ItemBase { id: ItemId; name: string; tier: number; color: string }
 export type Item =
-  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'essence' | 'rare' })
+  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'fish' | 'herb' | 'hide' | 'essence' | 'material' | 'seed' | 'memory' | 'rare' })
   | (ItemBase & { kind: 'tool'; tool: Tool })
   | (ItemBase & { kind: 'food'; heals: number })
   | (ItemBase & { kind: 'potion'; modifiers: readonly Modifier[]; durationTicks: number })

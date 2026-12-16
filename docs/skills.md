@@ -37,3 +37,5 @@ All 29 skills, in `content/skills.json`. Ids are save keys and must never change
 Names come from RuneStone. Seafaring is new and provisional, because RuneStone had no sailing skill.
 
 The first gathering pass gives Angling, Farming, Beastcraft, and Leyweaving ten level-gated tasks each. They produce fish, herbs, hides, and essence, plus a rare find. Farming currently represents harvesting an existing patch; planting and growth timers can build on this base later. New gathering lines have no upgradeable tools yet.
+
+The location pass expands every gathering skill to at least 30 tasks in five regions and ten named destinations per skill. Each tier opens a standard resource, then a specialty resource, then a rich site that yields two standard resources. Specialty resources include bark, mineral fragments, secondary fish, seeds, beast parts, and memories. Existing node and item ids are preserved so old saves continue to load. This adds choices and unlocks; skill-specific systems such as crop growth, Hunter traps, and Divination rifts are still future work.
