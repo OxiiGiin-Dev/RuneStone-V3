@@ -98,7 +98,7 @@ const createEngine = content => {
 
   // Each tier opens a destination, then a specialty resource and a richer site.
   // Original node and item ids stay intact for existing saves.
-  const gatheringSkills = Object.values(SKILLS).filter(k => k.pillar === 'gathering').map(k => k.id);
+  const gatheringSkills = Object.values(SKILLS).filter(k => k.pillar === 'gathering' && k.id !== 'forestry').map(k => k.id);
   for (const skill of gatheringSkills) {
     for (const [index, T] of TIERS.entries()) {
       const region = content.locations.regions[Math.floor(index / 2)];
@@ -122,6 +122,24 @@ const createEngine = content => {
         baseActionsRequired: Math.ceil(T.base * 1.5), xph: Math.round(T.xph * 0.85),
         outputs: [[original.outputs[0][0], 2]], rareDrops: original.rareDrops });
     }
+  }
+
+  // Forestry stands have their own locations and rewards instead of the shared
+  // standard/special/rich template. Existing log and material ids remain valid.
+  addItem({ id: 'bird_nest', name: "Bird's nest", kind: 'rare', tier: 1, color: '#caa878' });
+  for (const [index, name] of content.locations.resources.forestry.entries()) {
+    addItem({ id: `forestry_${slug(name)}`, name, kind: 'material', tier: index + 1, color: TIERS[index].leaf });
+  }
+  for (const stand of content.forestry) {
+    const T = TIERS[stand.tier - 1], logId = `${stand.id.slice(5)}_log`;
+    if (!ITEMS[logId]) addItem({ id: logId, name: `${stand.name.split(' ')[0]} log`, kind: 'log', tier: T.t, color: T.leaf });
+    const material = `forestry_${slug(content.locations.resources.forestry[stand.tier - 1])}`;
+    const bonusDrops = [{ item: material, oneIn: stand.profile === 'materials' ? 4 : stand.profile === 'steady' ? 12 : 20 }];
+    if (stand.profile === 'steady') bonusDrops.push({ item: logId, oneIn: 8 });
+    addNode({ ...stand, skill: 'forestry', baseActionsRequired: Math.round(T.base * (stand.profile === 'xp' ? 1.1 : 1)),
+      xph: Math.round(T.xph * (stand.profile === 'xp' ? 1.15 : stand.profile === 'materials' ? 0.88 : 1)),
+      outputs: [[logId, 1]], bonusDrops,
+      rareDrops: [{ item: 'bird_nest', oneIn: 256 }, ...(stand.tier <= 2 ? [{ item: 'amber_resin', oneIn: 128 }] : [])] });
   }
 
   /* ---- XP curve: level 92 is half of level 99, table runs to 120 ---- */
@@ -148,6 +166,7 @@ const createEngine = content => {
     };
   }
   const level = (s, skill) => levelForXp(s.xp[skill]);
+  const perfectChance = (s, n) => n.skill === 'forestry' ? Math.min(0.15, 0.03 + Math.max(0, level(s, 'forestry') - n.levelReq) / 1000) : 0;
 
   /* ---- Action maths ---- */
   function actionsRequired(s, node, toolId) {
@@ -168,7 +187,7 @@ const createEngine = content => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  const newReport = () => ({ ticks: 0, completions: 0, gained: {}, spent: {}, xp: {}, levels: [], rares: [], stopped: null });
+  const newReport = () => ({ ticks: 0, completions: 0, perfectCuts: 0, gained: {}, spent: {}, xp: {}, levels: [], rares: [], stopped: null });
   function give(s, r, id, q) { s.bank[id] = (s.bank[id] || 0) + q; r.gained[id] = (r.gained[id] || 0) + q; }
   function grantXp(s, r, skill, milli) {
     const before = level(s, skill), old = s.xp[skill];
@@ -187,10 +206,20 @@ const createEngine = content => {
       if (!hasInputs(s, n)) { r.stopped = 'materials'; s.act = null; break; }
       if (s.act.p < need) {
         if (ticks <= 0) break;
-        const t = Math.min(ticks, Math.ceil((need - s.act.p) / rate));
-        s.act.p += t * rate; ticks -= t; r.ticks += t;
-        grantXp(s, r, n.skill, t * Math.round(n.xpPerAction * rate));
-        if (s.act.p < need) break;             // ran out of ticks mid-action
+        if (n.skill === 'forestry') {
+          s.act.p += rate; ticks--; r.ticks++;
+          grantXp(s, r, n.skill, Math.round(n.xpPerAction * rate));
+          if (roll(s.seed, s.rolls++) < perfectChance(s, n)) {
+            s.act.p += rate; r.perfectCuts++;
+            grantXp(s, r, n.skill, Math.round(n.xpPerAction * rate / 2));
+          }
+          if (s.act.p < need) continue;
+        } else {
+          const t = Math.min(ticks, Math.ceil((need - s.act.p) / rate));
+          s.act.p += t * rate; ticks -= t; r.ticks += t;
+          grantXp(s, r, n.skill, t * Math.round(n.xpPerAction * rate));
+          if (s.act.p < need) break;
+        }
       }
       s.act.p -= need;                         // overflow carries into the next one
       for (const [id, q] of n.inputs) {
@@ -198,6 +227,7 @@ const createEngine = content => {
         r.spent[id] = (r.spent[id] || 0) + q;
       }
       for (const [id, q] of n.outputs) give(s, r, id, q);
+      for (const d of n.bonusDrops || []) if (roll(s.seed, s.rolls++) < 1 / d.oneIn) give(s, r, d.item, 1);
       for (const d of n.rareDrops) if (roll(s.seed, s.rolls++) < 1 / d.oneIn) { give(s, r, d.item, 1); r.rares.push(d.item); }
       grantXp(s, r, n.skill, Math.round(n.xpPerCompletion * 1000));
       r.completions++;
@@ -244,11 +274,16 @@ const createEngine = content => {
     for (const id in raw.bank || {}) if (Object.hasOwn(ITEMS, id) && int(raw.bank[id])) s.bank[id] = int(raw.bank[id]);
     for (const slot in SLOTS) { const id = raw.equip && raw.equip[slot]; if (Object.hasOwn(ITEMS, id) && ITEMS[id].tool && ITEMS[id].tool.slot === slot) s.equip[slot] = id; }
     const a = raw.act;
-    if (a && Object.hasOwn(NODES, a.node) && canWork(s, NODES[a.node])) s.act = { node: a.node, p: int(a.p, 1e9), left: a.left == null ? null : Math.max(1, int(a.left)) };
+    const nodeId = a && typeof a.node === 'string' && a.node.startsWith('tree_') ? a.node.replace(/_(special|rich)$/, '') : a && a.node;
+    if (a && Object.hasOwn(NODES, nodeId) && canWork(s, NODES[nodeId])) {
+      const progress = int(a.p, 1e9);
+      s.act = { node: nodeId, p: nodeId === a.node ? progress : Math.min(progress, actionsRequired(s, NODES[nodeId]) * 1000 - 1),
+        left: a.left == null ? null : Math.max(1, int(a.left)) };
+    }
     return s;
   }
 
   return { TICK_MS, MAX_LEVEL, OFFLINE_CAP_TICKS, TIERS, ROSTER, SKILLS, SLOTS, ITEMS, NODES, XP_TABLE, levelForXp, level, newState, load,
-    actionsRequired, ratePerTick, hasInputs, canWork, advance, newReport, start, stop, equip, offlineTicks };
+    actionsRequired, ratePerTick, perfectChance, hasInputs, canWork, advance, newReport, start, stop, equip, offlineTicks };
 };
 if (typeof module !== 'undefined') module.exports = createEngine;
