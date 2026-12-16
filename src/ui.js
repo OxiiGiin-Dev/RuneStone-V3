@@ -26,6 +26,7 @@ const PILLARS = { gathering: 'Gathering', artisan: 'Artisan', support: 'Support'
 const TOOL_ICON = { hatchet: 'axe', pickaxe: 'pickaxe', hammer: 'hammer', rod: 'rod', skillet: 'pot' };
 const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
 const VERB = { forestry: ['Start', 'Felling'], quarrying: ['Start', 'Mining'], angling: ['Start', 'Fishing'], forging: ['Make', 'Forging'], provisioning: ['Cook', 'Cooking'] };
+const doing = n => `${VERB[n.skill][1]} ${n.name.replace(/^Cooked /, '')}`;
 const FRAME = ['slate', 'slate', 'verdigris', 'verdigris', 'bronze', 'bronze', 'cyan', 'cyan', 'gold', 'pinnacle'];
 
 const svg = (id, color, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"${color ? ` style="color:${color}"` : ''} aria-hidden="true"><path d="${ICONS[id] || ICONS.rune}"/></svg>`;
@@ -61,7 +62,7 @@ function top() {
   const total = Object.keys(E.SKILLS).reduce((a, id) => a + E.level(S, id), 0);
   put('r-top', `<button class="chip nav-t" data-k="dl" data-act="drawer" data-id="side"><b>Skills</b></button><div class="chip lvl"><span>Total level</span><b>${total}</b></div><button class="chip nav-t nav-r" data-k="dr" data-act="drawer" data-id="right">${svg('vault')}<b>Vault</b></button>`);
   const n = S.act && E.NODES[S.act.node];
-  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button>`
+  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${doing(n)}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button>`
     : `<div class="ban idle">${svg('clock')}<div><b>Idle</b><small>Pick a task. It keeps running while you are away, up to 24 hours.</small></div></div>`);
 }
 
@@ -183,7 +184,7 @@ function catchUp(gap) {
   const o = E.offlineTicks(0, gap), n = S.act && E.NODES[S.act.node]; carry = o.carryMs; if (!n || !o.ticks) return;
   const r = E.advance(S, o.ticks); if (gap < 60000) return react(r);
   const row = (it, v, cls) => `<div class="wrow ${cls}">${svg(itemIcon(it), it.color)}<span>${it.name}</span><b>${v}</b></div>`;
-  away('While you were away', `<p>${VERB[n.skill][1]} ${n.name} for <b>${span(Math.min(r.ticks, E.OFFLINE_CAP_TICKS))}</b>${o.capped ? '. Only the first 24 hours count' : r.stopped === 'materials' ? ', until you ran out of materials' : ''}.</p><div class="wb-g"><div><h4>Experience</h4>${Object.entries(r.xp).map(([k, v]) => `<div class="wrow">${svg(LOOK[k][0], LOOK[k][1])}<span>${E.SKILLS[k].name}</span>${r.levels.length ? `<em class="lvup">${r.levels[0].from} → ${r.levels[r.levels.length - 1].to}</em>` : ''}<b>${fmt(v / 1000)} XP</b></div>`).join('')}</div><div><h4>Items</h4>${Object.entries(r.gained).map(([k, v]) => row(E.ITEMS[k], '+' + fmt(v), '')).join('')}${r.burnt ? `<div class="wrow used"><span>Burnt</span><b>${fmt(r.burnt)}</b></div>` : ''}${Object.entries(r.spent).map(([k, v]) => row(E.ITEMS[k], '−' + fmt(v), 'used')).join('')}</div></div>`);
+  away('While you were away', `<p>${doing(n)} for <b>${span(Math.min(r.ticks, E.OFFLINE_CAP_TICKS))}</b>${o.capped ? '. Only the first 24 hours count' : r.stopped === 'materials' ? ', until you ran out of materials' : ''}.</p><div class="wb-g"><div><h4>Experience</h4>${Object.entries(r.xp).map(([k, v]) => `<div class="wrow">${svg(LOOK[k][0], LOOK[k][1])}<span>${E.SKILLS[k].name}</span>${r.levels.length ? `<em class="lvup">${r.levels[0].from} → ${r.levels[r.levels.length - 1].to}</em>` : ''}<b>${fmt(v / 1000)} XP</b></div>`).join('')}</div><div><h4>Items</h4>${Object.entries(r.gained).map(([k, v]) => row(E.ITEMS[k], '+' + fmt(v), '')).join('')}${r.burnt ? `<div class="wrow used"><span>Burnt</span><b>${fmt(r.burnt)}</b></div>` : ''}${Object.entries(r.spent).map(([k, v]) => row(E.ITEMS[k], '−' + fmt(v), 'used')).join('')}</div></div>`);
 }
 function pump() {
   if (paused) return; const now = Date.now(), dt = Math.max(0, now - last); last = now;
