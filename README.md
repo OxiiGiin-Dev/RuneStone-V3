@@ -20,7 +20,9 @@ npm run build   # writes dist/index.html, open it in a browser
 | `content/` | Tiers and skills as JSON. Balance changes start here. |
 | `src/engine.js` | All game rules. No page access, no timers. |
 | `src/schema.ts` | Types for skills, nodes, items, tools and saves. |
-| `src/index.html` | The interface. Sends commands to the engine and draws the result. |
+| `src/index.html` | Page shell. The build fills in the styles and scripts. |
+| `src/ui.js` | The interface. Sends commands to the engine and draws the result. |
+| `src/styles.css`, `src/icons.js` | RuneStone V1's look: obsidian panels, gold and cyan accents, line icons. |
 | `tests/` | Engine tests. |
 | `docs/design.md` | Rules the code must keep. |
 | `docs/skills.md` | All 29 skills and their status. |
