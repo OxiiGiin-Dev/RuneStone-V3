@@ -37,7 +37,7 @@ const nodeTint = n => E.ITEMS[n.outputs[0][0]].color;
 const artisan = id => E.SKILLS[id].pillar === 'artisan';
 
 let S, last, carry = 0, speed = 1, paused = false, armed = 0;
-const ui = { skill: 'forestry', group: {}, qty: null, tab: 'vault', filter: 'all', find: '', pick: null, drawer: '', mob: 'stage' };
+const ui = { skill: 'forestry', group: {}, spots: {}, rightCollapsed: false, qty: null, tab: 'vault', filter: 'all', find: '', pick: null, drawer: '', mob: 'stage' };
 
 /* ---- A region is rewritten only when its markup changes, so clicks and focus survive ticks ---- */
 const memo = {};
@@ -62,9 +62,10 @@ const span = s => { if (!Number.isFinite(s)) return ''; const m = Math.ceil(s / 
 /* ---- Top bar ---- */
 function top() {
   const total = Object.keys(E.SKILLS).reduce((a, id) => a + E.level(S, id), 0);
-  put('r-top', `<button class="chip nav-t" data-k="dl" data-act="drawer" data-id="side"><b>Skills</b></button><div class="chip lvl"><span>Total level</span><b>${total}</b></div><button class="chip nav-t nav-r" data-k="dr" data-act="drawer" data-id="right">${svg('vault')}<b>Vault</b></button>`);
+  const rightOpen = matchMedia('(min-width: 1024px)').matches ? !ui.rightCollapsed : ui.drawer === 'right' || ui.mob === 'right';
+  put('r-top', `<button class="chip nav-t" data-k="dl" data-act="drawer" data-id="side"><b>Skills</b></button><div class="chip lvl"><span>Total level</span><b>${total}</b></div><button class="chip nav-r vault-toggle" data-k="dr" data-act="rightpanel" aria-controls="right" aria-expanded="${rightOpen}">${svg('vault')}<b>${rightOpen ? 'Hide Vault' : 'Show Vault'}</b></button>`);
   const n = S.act && E.NODES[S.act.node];
-  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button>`
+  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button>`
     : `<div class="ban idle">${svg('clock')}<div><b>Idle</b><small>Pick a task. It keeps running while you are away, up to 24 hours.</small></div></div>`);
 }
 
@@ -93,7 +94,6 @@ const groupNow = () => {
 };
 // The task used to show what a tool is worth: the one running, else the skill's starter.
 const sample = id => S.act && E.NODES[S.act.node].skill === id ? E.NODES[S.act.node] : nodesOf(id)[0];
-const bestSpare = slot => Object.keys(S.bank).map(id => E.ITEMS[id]).filter(it => it.tool && it.tool.slot === slot && it.tool.actionMult < E.ITEMS[S.equip[slot]].tool.actionMult && E.level(S, it.tool.skill) >= it.tool.levelReq).sort((a, b) => b.tier - a.tier)[0];
 
 function head() {
   const id = ui.skill, [ic, c, desc] = LOOK[id], p = progress(id), n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, r = mine && rates(n).xp / 3600;
@@ -109,13 +109,14 @@ function tabs() {
   put('r-qty', artisan(ui.skill) ? `<div class="vtabs" role="group" aria-label="How many to make">${[[1, '1'], [10, '10'], [null, 'All']].map(([q, l]) => `<button class="${q === ui.qty ? 'on' : ''}" data-k="q${q}" data-act="qty" data-id="${q}" aria-pressed="${q === ui.qty}">${ui.skill === 'provisioning' ? `${l} ${q === 1 ? 'batch' : 'batches'}` : `Make ${l.toLowerCase()}`}</button>`).join('')}</div>` : '');
 }
 function live() {
-  const id = ui.skill, slot = E.SKILLS[id].toolSlot, tool = slot ? E.ITEMS[S.equip[slot]] : null, n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, s = sample(id), better = slot ? bestSpare(slot) : null;
-  const need = mine && E.actionsRequired(S, n), cut = tool ? (1000 - tool.tool.actionMult) / 10 : 0;
-  put('r-live', (mine ? `<div class="meter work" style="--c:${nodeTint(n)}">${svg(nodeIcon(n), nodeTint(n))}<div><div class="w-h"><b>${n.name}${n.place ? ` <span class="dim">· ${n.place}</span>` : ''}</b><span class="w-n"><b id="w-n">0</b> / ${need} actions</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="Actions toward the next item" aria-valuemin="0" aria-valuemax="${need}"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div></div>` : '')
-    + (tool ? `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> ${id === 'forestry' ? 'progress' : 'actions'}${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${id === 'forestry' ? `Perfect cut chance: ${Math.round(E.perfectChance(S, s) * 100)}%.` : slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>` : `<div class="meter">${svg(LOOK[id][0], LOOK[id][1])}<div><b>Gathering</b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions per item.</small></div></div>`));
+  const n = S.act && E.NODES[S.act.node];
+  if (!n) return put('r-live', '');
+  const need = E.actionsRequired(S, n), unit = n.skill === 'forestry' ? 'progress' : 'actions', out = E.ITEMS[n.outputs[0][0]];
+  put('r-live', `<div class="meter work" style="--c:${nodeTint(n)}"><div class="work-heading">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${n.place ? `${n.place} · ` : ''}${fmt(rates(n).xp)} XP/hr</small></div></div><div class="work-controls"><div class="work-progress"><div class="w-h"><span>Next ${out.name}</span><span class="w-n"><b id="w-n">0</b> / ${need} ${unit}</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="${unit} toward the next ${out.name}" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="0"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button></div></div>`);
 }
 function forestCard(n) {
   const locked = !E.canWork(S, n), running = S.act && S.act.node === n.id, r = rates(n);
+  const expanded = ui.spots[n.id] ?? !!running, detailsId = `details-${n.id}`;
   const profile = { steady: 'Steady logs', xp: 'Faster XP', materials: 'Specialty materials' }[n.profile];
   const drops = [
     ...n.outputs.map(([id, quantity]) => ({ id, quantity, chance: 'Always' })),
@@ -123,16 +124,15 @@ function forestCard(n) {
     ...n.rareDrops.map(d => ({ id: d.item, quantity: 1, chance: `1 in ${d.oneIn}` })),
   ];
   return `<article class="act forest-act ${running ? 'on' : ''} ${locked ? 'locked' : ''}">
-    <div class="forest-spot"><span class="act-ic">${svg('tree', locked ? '#5B6068' : nodeTint(n))}</span><div>
-      <div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>
-      <div class="forest-place">${n.place}</div><div class="forest-profile">${profile}</div>
-    </div></div>
-    <div class="forest-stats"><div class="forest-label">Training</div>${locked ? `<p>Unlocks at Forestry level <b>${n.levelReq}</b></p>` : `
-      <div class="forest-numbers"><span><b>${fmt(r.xp)}</b> XP/hr</span><span><b>${fmt(r.items)}</b> logs/hr</span></div>
+    <div class="forest-row"><button class="forest-toggle" data-k="spot-${n.id}" data-act="spot" data-id="${n.id}" aria-expanded="${expanded}" aria-controls="${detailsId}">
+      <span class="act-ic">${svg('tree', locked ? '#5B6068' : nodeTint(n))}</span><span class="forest-identity"><span class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></span><span class="forest-place">${n.place} · ${profile}</span></span>
+      <span class="forest-expand">${svg('chevron')}<span>${expanded ? 'Hide details' : 'Show drops'}</span></span></button>
+      <div class="forest-quick">${locked ? `Unlocks at level ${n.levelReq}` : `<b>${fmt(r.xp)}</b> XP/hr <span>·</span> <b>${fmt(r.items)}</b> logs/hr`}</div>
+      <div class="forest-action">${locked ? `<span class="forest-locked">${svg('lock')}Level ${n.levelReq}</span>` : running ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}">Start</button>`}</div>
+    </div><div class="forest-details" id="${detailsId}" ${expanded ? '' : 'hidden'}><div class="forest-stats"><div class="forest-label">Training</div>${locked ? `<p>Unlocks at Forestry level <b>${n.levelReq}</b></p>` : `
       <p>~${one(r.secs)}s per log · ${r.need} progress</p><p>${Math.round(E.perfectChance(S, n) * 100)}% perfect cut chance</p>`}</div>
-    <table class="forest-drops"><caption>Drops per completed log</caption><thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Chance</th></tr></thead>
-      <tbody>${drops.map(d => { const it = E.ITEMS[d.id]; return `<tr><td>${svg(itemIcon(it), it.color)}<span>${d.extraLog ? 'Extra ' : ''}${it.name}</span></td><td>${d.quantity}</td><td>${d.chance}</td></tr>`; }).join('')}</tbody></table>
-    <div class="forest-action">${locked ? `<span class="forest-locked">${svg('lock')}Level ${n.levelReq}</span>` : running ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}">Start</button>`}</div>
+      <table class="forest-drops"><caption>Drops per completed log</caption><thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Chance</th></tr></thead>
+        <tbody>${drops.map(d => { const it = E.ITEMS[d.id]; return `<tr><td>${svg(itemIcon(it), it.color)}<span>${d.extraLog ? 'Extra ' : ''}${it.name}</span></td><td>${d.quantity}</td><td>${d.chance}</td></tr>`; }).join('')}</tbody></table></div>
   </article>`;
 }
 function body() {
@@ -140,7 +140,6 @@ function body() {
     put('r-body', `<div class="grid forestry-grid">${nodesOf('forestry').filter(n => n.group === groupNow()).map(forestCard).join('')}</div>`);
     return;
   }
-  const lv = E.level(S, ui.skill);
   put('r-body', `<div class="grid">${nodesOf(ui.skill).filter(n => n.group === groupNow()).map(n => {
     const lock = !E.canWork(S, n), on = S.act && S.act.node === n.id, can = E.hasInputs(S, n), out = E.ITEMS[n.outputs[0][0]], r = rates(n);
     const row = lock ? `<div class="act-s">Unlocks at ${E.SKILLS[n.skill].name} ${n.levelReq}${n.place ? ` · ${n.place}` : ''}</div>`
@@ -158,7 +157,7 @@ function notice() {
 /* ---- Vault, equipment, save ---- */
 const tile = (it, n) => `<span class="tile has-pic fr-${FRAME[it.tier - 1]}" style="--tint:${it.color}">${emblem(itemIcon(it), it.color)}${n ? `<b data-c="${it.id}"></b>` : ''}</span>`;
 function right() {
-  put('r-rtabs', [['vault', 'vault', 'Vault'], ['gear', 'user', 'Equipment'], ['save', 'save', 'Save']].map(([id, ic, l]) => `<button class="${ui.tab === id ? 'on' : ''}" data-k="t-${id}" data-act="rtab" data-id="${id}" aria-pressed="${ui.tab === id}">${svg(ic)}${l}</button>`).join(''));
+  put('r-rtabs', [['vault', 'vault', 'Vault'], ['gear', 'user', 'Equipment'], ['save', 'save', 'Save']].map(([id, ic, l]) => `<button class="${ui.tab === id ? 'on' : ''}" data-k="t-${id}" data-act="rtab" data-id="${id}" aria-pressed="${ui.tab === id}">${svg(ic)}${l}</button>`).join('') + `<button class="right-hide" data-k="hide-right" data-act="rightpanel" aria-label="Close right panel" title="Close right panel">${svg('x')}</button>`);
   $('search-wrap').hidden = ui.tab !== 'vault';
   const order = Object.keys(E.ITEMS), held = order.filter(id => S.bank[id]).map(id => E.ITEMS[id]);
   if (ui.tab === 'vault') {
@@ -184,7 +183,7 @@ function detail(it) {
 function mob() { put('r-mob', [['side', 'book', 'Skills'], ['stage', 'd20', 'Active'], ['right', 'vault', 'Vault']].map(([id, ic, l]) => `<button class="${ui.mob === id ? 'on' : ''}" data-k="m-${id}" data-act="mob" data-id="${id}" aria-pressed="${ui.mob === id}">${svg(ic)}${l}</button>`).join('')); }
 
 function draw() {
-  document.body.dataset.mob = ui.mob; document.body.dataset.drawer = ui.drawer;
+  document.body.dataset.mob = ui.mob; document.body.dataset.drawer = ui.drawer; document.body.dataset.right = ui.rightCollapsed ? 'collapsed' : 'open';
   top(); side(); notice(); head(); tabs(); live(); body(); right(); mob();
 }
 function bars() {                             // every frame: glide between ticks
@@ -230,6 +229,8 @@ const ACT = {
   skill: id => { ui.skill = id; ui.drawer = ''; ui.mob = 'stage'; $('stage').scrollTop = 0; },
   group: id => { ui.group[ui.skill] = id; }, qty: id => { ui.qty = id === 'null' ? null : +id; },
   drawer: id => { ui.drawer = ui.drawer === id ? '' : id; }, mob: id => { ui.mob = id; },
+  rightpanel: () => { if (matchMedia('(min-width: 1024px)').matches) ui.rightCollapsed = !ui.rightCollapsed; else if (matchMedia('(max-width: 767px)').matches) ui.mob = ui.mob === 'right' ? 'stage' : 'right'; else ui.drawer = ui.drawer === 'right' ? '' : 'right'; },
+  spot: id => { ui.spots[id] = !(ui.spots[id] ?? (S.act && S.act.node === id)); },
   rtab: id => { ui.tab = id; }, filter: id => { ui.filter = id; }, pick: id => { ui.pick = ui.pick === id ? null : id || null; },
   start: id => { const err = E.start(S, id, artisan(E.NODES[id].skill) ? ui.qty : null); if (err) toast('bad', err); else carry = 0; },
   stop: () => E.stop(S), speed: id => { speed = +id; }, away: id => catchUp(+id * 3600000), close: () => { $('modal').hidden = true; },
@@ -241,6 +242,7 @@ const ACT = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; ACT[b.dataset.act](b.dataset.id); draw(); bars(); save(); });
 $('search').addEventListener('input', e => { ui.find = e.target.value; right(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { $('modal').hidden = true; ui.drawer = ''; draw(); } });
+addEventListener('resize', () => { if (S) draw(); });
 
 /* ---- One active tab at a time, so two tabs cannot overwrite each other ---- */
 const claim = () => { try { localStorage.setItem(OWN, ME); } catch {} };
