@@ -37,7 +37,7 @@ const createEngine = content => {
     return { xpPerAction: perAction, xpPerCompletion: perCompletion };
   }
   function addNode(n) {
-    const onTier = Math.ceil(n.baseActionsRequired * TIERS[n.tier - 1].mult / 1000);
+    const onTier = SKILLS[n.skill].toolSlot ? Math.ceil(n.baseActionsRequired * TIERS[n.tier - 1].mult / 1000) : n.baseActionsRequired;
     NODES[n.id] = Object.assign({ inputs: [], rareDrops: [] }, n, xpSplit(n.xph, onTier));
   }
 
@@ -82,6 +82,20 @@ const createEngine = content => {
     }
   }
 
+  // The first gathering pass shares the tier gates and pacing of trees and rocks.
+  // Each skill has its own resource line and a deterministic rare find.
+  for (const [skill, line] of Object.entries(content.gathering)) {
+    addItem({ ...line.rare, kind: 'rare', tier: 1 });
+    line.names.forEach((name, index) => {
+      const T = TIERS[index], id = `${skill}_${slug(name)}`, resource = `${id}_${line.kind}`;
+      addItem({ id: resource, name: line.item.replace('{name}', name), kind: line.kind, tier: T.t,
+        color: skill === 'angling' ? '#5fa8d3' : skill === 'farming' ? T.leaf : skill === 'beastcraft' ? T.color : '#56cfe1' });
+      addNode({ id, skill, group: line.group, name: line.node.replace('{name}', name), tier: T.t,
+        levelReq: T.lv, baseActionsRequired: T.base, xph: T.xph, outputs: [[resource, 1]],
+        rareDrops: [{ item: line.rare.id, oneIn: 64 }] });
+    });
+  }
+
   /* ---- XP curve: level 92 is half of level 99, table runs to 120 ---- */
   const XP_TABLE = (() => {
     const out = [0, 0]; let pts = 0;
@@ -109,9 +123,10 @@ const createEngine = content => {
 
   /* ---- Action maths ---- */
   function actionsRequired(s, node, toolId) {
-    const tool = ITEMS[toolId || s.equip[SKILLS[node.skill].toolSlot]].tool;
+    const slot = SKILLS[node.skill].toolSlot;
+    const tool = slot ? ITEMS[toolId || s.equip[slot]].tool : null;
     // Integer permille then ceil: never below 1, never a float rounding surprise.
-    return Math.max(1, Math.ceil(node.baseActionsRequired * tool.actionMult / 1000));
+    return Math.max(1, Math.ceil(node.baseActionsRequired * (tool ? tool.actionMult : 1000) / 1000));
   }
   const ratePerTick = s => 1000 + s.haste;     // milli-actions per tick
   const hasInputs = (s, n) => n.inputs.every(([id, q]) => (s.bank[id] || 0) >= q);

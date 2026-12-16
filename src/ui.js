@@ -12,7 +12,7 @@ const LOOK = {
   forestry: ['axe', '#7FB069', 'Fell timber across the realm. A better hatchet needs fewer swings for every log.'],
   quarrying: ['pickaxe', '#B08968', 'Break ore and coal from the rock. A better pickaxe needs fewer strikes.'],
   angling: ['fish', '#5FA8D3', 'Fish the waters of the realm. A better rod lands each catch in fewer casts.'],
-  farming: ['leaf', '#8FD694'], beastcraft: ['paw', '#D9A566'], leyweaving: ['wisp', '#56CFE1'],
+  farming: ['leaf', '#8FD694', 'Harvest herbs from patches throughout the realm.'], beastcraft: ['paw', '#D9A566', 'Follow creature trails and collect hides.'], leyweaving: ['wisp', '#56CFE1', 'Draw essence from wisps along the ley lines.'],
   forging: ['hammer', '#C7D0D9', 'Smelt ore into bars, then hammer them into tools that speed up every other skill.'],
   artificing: ['gem', '#E9967A'], bowcraft: ['bow', '#D9A566'],
   provisioning: ['pot', '#E07A5F', 'Cook your catch over a log fire. Five fish a batch, and fewer burn as you level.'],
@@ -24,8 +24,8 @@ const LOOK = {
 };
 const PILLARS = { gathering: 'Gathering', artisan: 'Artisan', support: 'Support', combat: 'Combat', hybrid: 'Hybrid' };
 const TOOL_ICON = { hatchet: 'axe', pickaxe: 'pickaxe', hammer: 'hammer', rod: 'rod', skillet: 'pot' };
-const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
-const VERB = { forestry: ['Start', 'Felling'], quarrying: ['Start', 'Mining'], angling: ['Start', 'Fishing'], forging: ['Make', 'Forging'], provisioning: ['Cook', 'Cooking'] };
+const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], herb: ['leaf', 'materials'], hide: ['paw', 'materials'], essence: ['wisp', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
+const VERB = { forestry: ['Start', 'Felling'], quarrying: ['Start', 'Mining'], angling: ['Start', 'Fishing'], farming: ['Start', 'Harvesting'], beastcraft: ['Start', 'Tracking'], leyweaving: ['Start', 'Weaving'], forging: ['Make', 'Forging'], provisioning: ['Cook', 'Cooking'] };
 const FRAME = ['slate', 'slate', 'verdigris', 'verdigris', 'bronze', 'bronze', 'cyan', 'cyan', 'gold', 'pinnacle'];
 
 const svg = (id, color, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"${color ? ` style="color:${color}"` : ''} aria-hidden="true"><path d="${ICONS[id] || ICONS.rune}"/></svg>`;
@@ -102,10 +102,10 @@ function tabs() {
   put('r-qty', artisan(ui.skill) ? `<div class="vtabs" role="group" aria-label="How many to make">${[[1, '1'], [10, '10'], [null, 'All']].map(([q, l]) => `<button class="${q === ui.qty ? 'on' : ''}" data-k="q${q}" data-act="qty" data-id="${q}" aria-pressed="${q === ui.qty}">${ui.skill === 'provisioning' ? `${l} ${q === 1 ? 'batch' : 'batches'}` : `Make ${l.toLowerCase()}`}</button>`).join('')}</div>` : '');
 }
 function live() {
-  const id = ui.skill, slot = E.SKILLS[id].toolSlot, tool = E.ITEMS[S.equip[slot]], n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, s = sample(id), better = bestSpare(slot);
-  const need = mine && E.actionsRequired(S, n), cut = (1000 - tool.tool.actionMult) / 10;
+  const id = ui.skill, slot = E.SKILLS[id].toolSlot, tool = slot ? E.ITEMS[S.equip[slot]] : null, n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, s = sample(id), better = slot ? bestSpare(slot) : null;
+  const need = mine && E.actionsRequired(S, n), cut = tool ? (1000 - tool.tool.actionMult) / 10 : 0;
   put('r-live', (mine ? `<div class="meter work" style="--c:${nodeTint(n)}">${svg(nodeIcon(n), nodeTint(n))}<div><div class="w-h"><b>${n.name}${n.place ? ` <span class="dim">· ${n.place}</span>` : ''}</b><span class="w-n"><b id="w-n">0</b> / ${need} actions</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="Actions toward the next item" aria-valuemin="0" aria-valuemax="${need}"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div></div>` : '')
-    + `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>`);
+    + (tool ? `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>` : `<div class="meter">${svg(LOOK[id][0], LOOK[id][1])}<div><b>Gathering</b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions per item.</small></div></div>`));
 }
 function body() {
   const lv = E.level(S, ui.skill);

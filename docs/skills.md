@@ -6,10 +6,10 @@ All 29 skills, in `content/skills.json`. Ids are save keys and must never change
 | --- | --- | --- | --- | --- |
 | Gathering | Forestry | `forestry` | Woodcutting | Playable |
 | Gathering | Quarrying | `quarrying` | Mining | Playable |
-| Gathering | Angling | `angling` | Fishing | Planned |
-| Gathering | Farming | `farming` | Farming | Planned |
-| Gathering | Beastcraft | `beastcraft` | Hunter | Planned |
-| Gathering | Leyweaving | `leyweaving` | Divination | Planned |
+| Gathering | Angling | `angling` | Fishing | Playable |
+| Gathering | Farming | `farming` | Farming | Playable |
+| Gathering | Beastcraft | `beastcraft` | Hunter | Playable |
+| Gathering | Leyweaving | `leyweaving` | Divination | Playable |
 | Artisan | Forging | `forging` | Smithing | Playable |
 | Artisan | Artificing | `artificing` | Crafting | Planned |
 | Artisan | Bowcraft | `bowcraft` | Fletching | Planned |
@@ -35,3 +35,5 @@ All 29 skills, in `content/skills.json`. Ids are save keys and must never change
 | Hybrid | Pyromancy | `pyromancy` | Firemaking | Planned |
 
 Names come from RuneStone. Seafaring is new and provisional, because RuneStone had no sailing skill.
+
+The first gathering pass gives Angling, Farming, Beastcraft, and Leyweaving ten level-gated tasks each. They produce fish, herbs, hides, and essence, plus a rare find. Farming currently represents harvesting an existing patch; planting and growth timers can build on this base later. New gathering lines have no upgradeable tools yet.
