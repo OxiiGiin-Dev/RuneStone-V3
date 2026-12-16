@@ -114,7 +114,32 @@ function live() {
   put('r-live', (mine ? `<div class="meter work" style="--c:${nodeTint(n)}">${svg(nodeIcon(n), nodeTint(n))}<div><div class="w-h"><b>${n.name}${n.place ? ` <span class="dim">· ${n.place}</span>` : ''}</b><span class="w-n"><b id="w-n">0</b> / ${need} actions</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="Actions toward the next item" aria-valuemin="0" aria-valuemax="${need}"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div></div>` : '')
     + (tool ? `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> ${id === 'forestry' ? 'progress' : 'actions'}${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${id === 'forestry' ? `Perfect cut chance: ${Math.round(E.perfectChance(S, s) * 100)}%.` : slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>` : `<div class="meter">${svg(LOOK[id][0], LOOK[id][1])}<div><b>Gathering</b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions per item.</small></div></div>`));
 }
+function forestCard(n) {
+  const locked = !E.canWork(S, n), running = S.act && S.act.node === n.id, r = rates(n);
+  const profile = { steady: 'Steady logs', xp: 'Faster XP', materials: 'Specialty materials' }[n.profile];
+  const drops = [
+    ...n.outputs.map(([id, quantity]) => ({ id, quantity, chance: 'Always' })),
+    ...(n.bonusDrops || []).map(d => ({ id: d.item, quantity: 1, chance: `1 in ${d.oneIn}`, extraLog: d.item === n.outputs[0][0] })),
+    ...n.rareDrops.map(d => ({ id: d.item, quantity: 1, chance: `1 in ${d.oneIn}` })),
+  ];
+  return `<article class="act forest-act ${running ? 'on' : ''} ${locked ? 'locked' : ''}">
+    <div class="forest-spot"><span class="act-ic">${svg('tree', locked ? '#5B6068' : nodeTint(n))}</span><div>
+      <div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>
+      <div class="forest-place">${n.place}</div><div class="forest-profile">${profile}</div>
+    </div></div>
+    <div class="forest-stats"><div class="forest-label">Training</div>${locked ? `<p>Unlocks at Forestry level <b>${n.levelReq}</b></p>` : `
+      <div class="forest-numbers"><span><b>${fmt(r.xp)}</b> XP/hr</span><span><b>${fmt(r.items)}</b> logs/hr</span></div>
+      <p>~${one(r.secs)}s per log · ${r.need} progress</p><p>${Math.round(E.perfectChance(S, n) * 100)}% perfect cut chance</p>`}</div>
+    <table class="forest-drops"><caption>Drops per completed log</caption><thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Chance</th></tr></thead>
+      <tbody>${drops.map(d => { const it = E.ITEMS[d.id]; return `<tr><td>${svg(itemIcon(it), it.color)}<span>${d.extraLog ? 'Extra ' : ''}${it.name}</span></td><td>${d.quantity}</td><td>${d.chance}</td></tr>`; }).join('')}</tbody></table>
+    <div class="forest-action">${locked ? `<span class="forest-locked">${svg('lock')}Level ${n.levelReq}</span>` : running ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}">Start</button>`}</div>
+  </article>`;
+}
 function body() {
+  if (ui.skill === 'forestry') {
+    put('r-body', `<div class="grid forestry-grid">${nodesOf('forestry').filter(n => n.group === groupNow()).map(forestCard).join('')}</div>`);
+    return;
+  }
   const lv = E.level(S, ui.skill);
   put('r-body', `<div class="grid">${nodesOf(ui.skill).filter(n => n.group === groupNow()).map(n => {
     const lock = !E.canWork(S, n), on = S.act && S.act.node === n.id, can = E.hasInputs(S, n), out = E.ITEMS[n.outputs[0][0]], r = rates(n);
