@@ -1,5 +1,5 @@
 // Run: npm test
-const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json'), locations: require('../content/locations.json') });
+const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json'), locations: require('../content/locations.json'), forestry: require('../content/forestry.json') });
 const clone = o => JSON.parse(JSON.stringify(o));
 const ok = (name, fn) => { fn(); console.log('ok  ' + name); };
 
@@ -27,14 +27,14 @@ ok('new gathering lines unlock, produce resources, and survive save loading', ()
   assert.deepEqual(loaded.xp, s.xp);
   assert.deepEqual(loaded.bank, s.bank);
 });
-ok('every gathering skill has five regions, thirty tasks and ten specialty resources', () => {
+ok('every gathering skill has five regions and forestry has distinct stands', () => {
   const places = new Set();
   for (const skill of Object.values(E.SKILLS).filter(k => k.pillar === 'gathering').map(k => k.id)) {
     const nodes = Object.values(E.NODES).filter(n => n.skill === skill);
-    assert(nodes.length >= 30, skill);
+    assert.equal(nodes.length, skill === 'forestry' ? 20 : skill === 'quarrying' ? 31 : 30, skill);
     assert.equal(new Set(nodes.map(n => n.group)).size, 5, skill);
-    assert.equal(nodes.filter(n => n.id.endsWith('_special')).length, 10, skill);
-    assert.equal(new Set(nodes.map(n => n.place)).size, 10, skill);
+    assert.equal(nodes.filter(n => n.id.endsWith('_special')).length, skill === 'forestry' ? 0 : 10, skill);
+    assert.equal(new Set(nodes.map(n => n.place)).size, skill === 'forestry' ? 20 : 10, skill);
     for (const n of nodes) places.add(n.place);
     for (const n of nodes.filter(n => n.id.endsWith('_rich'))) assert.equal(n.outputs[0][1], 2, n.id);
     for (const n of nodes) {
@@ -43,16 +43,30 @@ ok('every gathering skill has five regions, thirty tasks and ten specialty resou
       assert(n.levelReq < (E.TIERS[n.tier]?.lv || E.MAX_LEVEL), n.id);
     }
   }
-  assert.equal(places.size, 60);
+  assert.equal(places.size, 70);
+});
+ok('Forestry regions and stands unlock at their listed levels', () => {
+  const gates = { Lowlands: 1, Riverlands: 20, Highlands: 42, Wilderlands: 68, 'Outer Realm': 92 };
+  const stands = Object.values(E.NODES).filter(n => n.skill === 'forestry');
+  for (const [region, gate] of Object.entries(gates)) {
+    const first = stands.filter(n => n.group === region).sort((a, b) => a.levelReq - b.levelReq)[0];
+    assert.equal(first.levelReq, gate);
+    const s = E.newState(9);
+    s.xp.forestry = E.XP_TABLE[gate] * 1000 - (gate > 1 ? 1 : 0);
+    assert.equal(E.canWork(s, first), gate === 1);
+    s.xp.forestry = E.XP_TABLE[gate] * 1000;
+    assert(E.canWork(s, first));
+  }
+  assert.deepEqual(new Set(stands.map(n => n.profile)), new Set(['steady', 'xp', 'materials']));
 });
 ok('every input is obtainable and gated no higher than its recipe', () => {
-  for (const n of Object.values(E.NODES)) for (const [id] of [...n.inputs, ...n.outputs]) {
+  for (const n of Object.values(E.NODES)) for (const [id] of [...n.inputs, ...n.outputs, ...(n.bonusDrops || []).map(d => [d.item])]) {
     assert(E.ITEMS[id], id);
-    const src = Object.values(E.NODES).find(m => m.outputs.some(o => o[0] === id)); assert(src && src.levelReq <= n.levelReq, `${n.id} <- ${id}`);
+    const src = Object.values(E.NODES).find(m => m.outputs.some(o => o[0] === id) || (m.bonusDrops || []).some(d => d.item === id)); assert(src && src.levelReq <= n.levelReq, `${n.id} <- ${id}`);
   }
 });
-ok('Bronze: one Ash log = exactly 10 ticks; Iron hatchet = 8', () => {
-  const s = E.newState(1); E.start(s, 'tree_ash'); E.advance(s, 9); assert(!s.bank.ash_log); E.advance(s, 1); assert.equal(s.bank.ash_log, 1);
+ok('Forestry guarantees a log by the progress threshold; better hatchets reduce it', () => {
+  const s = E.newState(1); E.start(s, 'tree_ash'); E.advance(s, 10); assert(s.bank.ash_log >= 1);
   s.xp.forestry = E.XP_TABLE[10] * 1000; s.bank.iron_hatchet = 1; assert.equal(E.equip(s, 'iron_hatchet'), null);
   assert.equal(E.actionsRequired(s, E.NODES.tree_ash), 8); assert.equal(s.bank.bronze_hatchet, 1);
 });
@@ -80,8 +94,19 @@ ok('quantity limit, level gates, bad clock, cap, hostile save', () => {
   const h = E.load({ v: 1, xp: { quarrying: 'x', forestry: -5 }, bank: { '<img>': 4, constructor: 2, coal: 3.7 }, equip: { hatchet: 'coal' }, act: { node: 'toString' } }, 9);
   assert.deepEqual(h.bank, { coal: 3 }); assert.equal(h.equip.hatchet, 'bronze_hatchet'); assert.equal(h.act, null);
 });
-ok('rare rate is close to 1 in 64', () => {
-  const s = E.newState(42); E.start(s, 'tree_ash'); const r = E.advance(s, 2_000_000); const rate = r.completions / r.rares.length; assert(rate > 60 && rate < 68, rate);
+ok('Forestry rewards perfect cuts, side materials and rare nests deterministically', () => {
+  const a = E.newState(42), b = clone(a); E.start(a, 'tree_ash'); E.start(b, 'tree_ash');
+  const r = E.advance(a, 200_000); for (let i = 0; i < 200; i++) E.advance(b, 1000);
+  assert.deepEqual(a, b); assert(r.perfectCuts > 0); assert(a.bank.forestry_ash_bark > 0);
+  const nests = r.rares.filter(id => id === 'bird_nest').length, amber = r.rares.filter(id => id === 'amber_resin').length;
+  assert(r.completions / nests > 225 && r.completions / nests < 285);
+  assert(r.completions / amber > 110 && r.completions / amber < 145);
+});
+ok('old Forestry specialty task loads as its original stand', () => {
+  const raw = E.newState(8); raw.act = { node: 'tree_oak_special', p: 999999, left: null };
+  raw.xp.forestry = E.XP_TABLE[10] * 1000;
+  const s = E.load(raw, 1); assert.equal(s.act.node, 'tree_oak');
+  assert(s.act.p < E.actionsRequired(s, E.NODES.tree_oak) * 1000);
 });
 const t0 = process.hrtime.bigint(); { const s = E.newState(1); s.haste = 9000; s.xp.forestry = E.XP_TABLE[99] * 1000; s.bank.abyssal_aetherite_hatchet = 1; E.start(s, 'tree_ash'); E.advance(s, 86400); }
 console.log('24 h catch-up, worst case (1 completion per tick):', Number(process.hrtime.bigint() - t0) / 1e6, 'ms');

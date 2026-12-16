@@ -9,7 +9,7 @@ const fmt = n => Math.floor(n).toLocaleString('en-US'), one = n => (Math.round(n
 
 /* ---- How each skill looks. Order in the sidebar follows content/skills.json. ---- */
 const LOOK = {
-  forestry: ['axe', '#7FB069', 'Fell timber across the realm. A better hatchet needs fewer swings for every log.'],
+  forestry: ['axe', '#7FB069', 'Choose a stand for steady logs, faster XP, or specialty materials. Perfect cuts speed up each log.'],
   quarrying: ['pickaxe', '#B08968', 'Break ore and coal from the rock. A better pickaxe needs fewer strikes.'],
   angling: ['fish', '#5FA8D3', 'Fish streams, lakes, and deep waters for catches across the realm.'],
   farming: ['leaf', '#8FD694', 'Harvest herbs from patches throughout the realm.'], beastcraft: ['paw', '#D9A566', 'Follow creature trails and collect hides.'], leyweaving: ['wisp', '#56CFE1', 'Draw essence from wisps along the ley lines.'],
@@ -51,8 +51,11 @@ const set = (e, v) => { if (e && e.textContent !== v) e.textContent = v; };
 /* ---- Rates ---- */
 const perSec = () => E.ratePerTick(S) / 1000 * 1000 / E.TICK_MS;
 function rates(n) {
-  const need = E.actionsRequired(S, n), made = n.outputs[0][1], keep = n.burn ? 1 - E.burnChance(S, n) : 1, perHour = 3600 * perSec() / need;
-  return { need, items: perHour * made * keep, xp: perHour * n.xpPerCompletion * keep + 3600 * perSec() * n.xpPerAction, secs: need / perSec() };
+  const need = E.actionsRequired(S, n), made = n.outputs[0][1], keep = n.burn ? 1 - E.burnChance(S, n) : 1;
+  const perfect = E.perfectChance(S, n), workPerSec = perSec() * (1 + perfect), perHour = 3600 * workPerSec / need;
+  const bonusLogs = (n.bonusDrops || []).filter(d => d.item === n.outputs[0][0]).reduce((a, d) => a + 1 / d.oneIn, 0);
+  return { need, items: perHour * (made + bonusLogs) * keep,
+    xp: perHour * n.xpPerCompletion * keep + 3600 * perSec() * n.xpPerAction * (1 + perfect / 2), secs: need / workPerSec };
 }
 const span = s => { if (!Number.isFinite(s)) return ''; const m = Math.ceil(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
 
@@ -81,9 +84,13 @@ function progress(id) {
 }
 
 /* ---- Workspace ---- */
-const nodesOf = id => Object.values(E.NODES).filter(n => n.skill === id);
+const nodesOf = id => Object.values(E.NODES).filter(n => n.skill === id).sort((a, b) => a.levelReq - b.levelReq);
 const groupsOf = id => [...new Set(nodesOf(id).map(n => n.group))];
-const groupNow = () => ui.group[ui.skill] || groupsOf(ui.skill)[0];
+const groupNow = () => {
+  const selected = ui.group[ui.skill];
+  if (selected && (ui.skill !== 'forestry' || nodesOf(ui.skill).some(n => n.group === selected && E.canWork(S, n)))) return selected;
+  return groupsOf(ui.skill)[0];
+};
 // The task used to show what a tool is worth: the one running, else the skill's starter.
 const sample = id => S.act && E.NODES[S.act.node].skill === id ? E.NODES[S.act.node] : nodesOf(id)[0];
 const bestSpare = slot => Object.keys(S.bank).map(id => E.ITEMS[id]).filter(it => it.tool && it.tool.slot === slot && it.tool.actionMult < E.ITEMS[S.equip[slot]].tool.actionMult && E.level(S, it.tool.skill) >= it.tool.levelReq).sort((a, b) => b.tier - a.tier)[0];
@@ -98,21 +105,21 @@ function head() {
 }
 function tabs() {
   const g = groupsOf(ui.skill);
-  put('r-tabs', g.length > 1 ? `<div class="tabs">${g.map(x => { const nodes = nodesOf(ui.skill).filter(n => n.group === x), unlocked = nodes.filter(n => E.canWork(S, n)).length; return `<button class="${x === groupNow() ? 'on' : ''}" data-k="g-${x}" data-act="group" data-id="${x}" aria-pressed="${x === groupNow()}">${x} <small>${unlocked}/${nodes.length}</small></button>`; }).join('')}</div>` : '');
+  put('r-tabs', g.length > 1 ? `<div class="tabs">${g.map(x => { const nodes = nodesOf(ui.skill).filter(n => n.group === x), unlocked = nodes.filter(n => E.canWork(S, n)).length, req = Math.min(...nodes.map(n => n.levelReq)), locked = ui.skill === 'forestry' && !unlocked; return `<button class="${x === groupNow() ? 'on' : ''}" data-k="g-${x}" data-act="group" data-id="${x}" aria-pressed="${x === groupNow()}" ${locked ? `disabled title="Unlocks at Forestry ${req}"` : ''}>${x} <small>${locked ? `Lv ${req}` : `${unlocked}/${nodes.length}`}</small></button>`; }).join('')}</div>` : '');
   put('r-qty', artisan(ui.skill) ? `<div class="vtabs" role="group" aria-label="How many to make">${[[1, '1'], [10, '10'], [null, 'All']].map(([q, l]) => `<button class="${q === ui.qty ? 'on' : ''}" data-k="q${q}" data-act="qty" data-id="${q}" aria-pressed="${q === ui.qty}">${ui.skill === 'provisioning' ? `${l} ${q === 1 ? 'batch' : 'batches'}` : `Make ${l.toLowerCase()}`}</button>`).join('')}</div>` : '');
 }
 function live() {
   const id = ui.skill, slot = E.SKILLS[id].toolSlot, tool = slot ? E.ITEMS[S.equip[slot]] : null, n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, s = sample(id), better = slot ? bestSpare(slot) : null;
   const need = mine && E.actionsRequired(S, n), cut = tool ? (1000 - tool.tool.actionMult) / 10 : 0;
   put('r-live', (mine ? `<div class="meter work" style="--c:${nodeTint(n)}">${svg(nodeIcon(n), nodeTint(n))}<div><div class="w-h"><b>${n.name}${n.place ? ` <span class="dim">· ${n.place}</span>` : ''}</b><span class="w-n"><b id="w-n">0</b> / ${need} actions</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="Actions toward the next item" aria-valuemin="0" aria-valuemax="${need}"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div></div>` : '')
-    + (tool ? `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>` : `<div class="meter">${svg(LOOK[id][0], LOOK[id][1])}<div><b>Gathering</b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions per item.</small></div></div>`));
+    + (tool ? `<div class="meter">${svg(TOOL_ICON[slot], tool.color)}<div><b>${tool.name} <span class="dim">· ${cut ? `${cut}% fewer actions` : 'starter tool'}</span></b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> ${id === 'forestry' ? 'progress' : 'actions'}${cut ? ` instead of ${s.baseActionsRequired}` : ''}. ${id === 'forestry' ? `Perfect cut chance: ${Math.round(E.perfectChance(S, s) * 100)}%.` : slot === 'hammer' ? 'Forge a better hammer here.' : `Better ${slot}s are made at Forging.`}</small></div>${better ? `<button class="btn gold" data-k="better" data-act="equip" data-id="${better.id}">Equip ${better.name}</button>` : ''}</div>` : `<div class="meter">${svg(LOOK[id][0], LOOK[id][1])}<div><b>Gathering</b><small>${s.name} takes <b>${E.actionsRequired(S, s)}</b> actions per item.</small></div></div>`));
 }
 function body() {
   const lv = E.level(S, ui.skill);
   put('r-body', `<div class="grid">${nodesOf(ui.skill).filter(n => n.group === groupNow()).map(n => {
     const lock = !E.canWork(S, n), on = S.act && S.act.node === n.id, can = E.hasInputs(S, n), out = E.ITEMS[n.outputs[0][0]], r = rates(n);
     const row = lock ? `<div class="act-s">Unlocks at ${E.SKILLS[n.skill].name} ${n.levelReq}${n.place ? ` · ${n.place}` : ''}</div>`
-      : `<div class="act-s"><b class="cy">${fmt(r.xp)}</b> XP/hr · <b>${fmt(r.items)}</b> items/hr</div><div class="act-s"><b>${r.need}</b> actions${r.need < n.baseActionsRequired ? ` <s class="dim">${n.baseActionsRequired}</s>` : ''} · ${one(r.secs)} s · ${one(n.xpPerCompletion + r.need * n.xpPerAction)} XP ${n.burn ? 'a batch' : 'each'}</div>${n.burn ? `<div class="act-s">Heals ${out.heals} each · ${Math.round(E.burnChance(S, n) * 100)}% burn</div>` : n.place ? `<div class="act-s dim">${n.place}</div>` : ''}<div class="ios">${n.inputs.map(([id, q]) => `<span class="io" data-need="${id}" data-q="${q}">${svg(itemIcon(E.ITEMS[id]), E.ITEMS[id].color)}${E.ITEMS[id].name}<em></em></span>`).join('')}${n.inputs.length ? '<span class="arr">→</span>' : ''}<span class="io">${svg(itemIcon(out), out.color)}${n.outputs[0][1] > 1 ? n.outputs[0][1] + ' ' : ''}${out.name}</span></div>`;
+      : `<div class="act-s"><b class="cy">${fmt(r.xp)}</b> XP/hr · <b>${fmt(r.items)}</b> items/hr</div><div class="act-s"><b>${r.need}</b> ${n.skill === 'forestry' ? 'progress' : 'actions'}${r.need < n.baseActionsRequired ? ` <s class="dim">${n.baseActionsRequired}</s>` : ''} · ~${one(r.secs)} s · ${one(n.xpPerCompletion + r.need * n.xpPerAction)} XP ${n.burn ? 'a batch' : 'each'}</div>${n.burn ? `<div class="act-s">Heals ${out.heals} each · ${Math.round(E.burnChance(S, n) * 100)}% burn</div>` : n.place ? `<div class="act-s dim">${n.place}${n.profile ? ` · ${n.profile === 'steady' ? 'Steady logs' : n.profile === 'xp' ? 'Faster XP' : 'Specialty materials'}` : ''}</div>` : ''}<div class="ios">${n.inputs.map(([id, q]) => `<span class="io" data-need="${id}" data-q="${q}">${svg(itemIcon(E.ITEMS[id]), E.ITEMS[id].color)}${E.ITEMS[id].name}<em></em></span>`).join('')}${n.inputs.length ? '<span class="arr">→</span>' : ''}<span class="io">${svg(itemIcon(out), out.color)}${n.outputs[0][1] > 1 ? n.outputs[0][1] + ' ' : ''}${out.name}</span></div>${n.bonusDrops ? `<div class="act-s">Possible extras: ${n.bonusDrops.map(d => `${E.ITEMS[d.item].name} (1 in ${d.oneIn})`).join(', ')} · Bird's nest (1 in 256)</div>` : ''}`;
     return `<div class="act ${on ? 'on' : ''} ${lock ? 'locked' : ''}"><div class="act-ic">${svg(nodeIcon(n), lock ? '#5B6068' : nodeTint(n))}</div><div class="act-m"><div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>${row}</div>${lock ? `<span class="lockic">${svg('lock')}</span>` : on ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.skill][0]}</button>`}</div>`;
   }).join('')}</div>`);
   for (const e of document.querySelectorAll('[data-need]')) { const have = S.bank[e.dataset.need] || 0; set(e.lastChild, `${fmt(have)}/${e.dataset.q}`); e.classList.toggle('short', have < +e.dataset.q); }

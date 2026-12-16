@@ -37,6 +37,8 @@ export interface TrainingNode {
   inputs: readonly Stack[];      // empty for gathering
   outputs: readonly Stack[];
   rareDrops: readonly RareDrop[];
+  bonusDrops?: readonly RareDrop[]; // common side materials, rolled on each log
+  profile?: 'steady' | 'xp' | 'materials';
   requires?: readonly Requirement[];  // gates beyond the main skill level
 }
 

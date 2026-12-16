@@ -1,0 +1,22 @@
+[
+  {"id":"tree_ash","name":"Ash grove","tier":1,"levelReq":1,"group":"Lowlands","place":"Hearthwood Grove","profile":"steady"},
+  {"id":"tree_birch","name":"Birch copse","tier":1,"levelReq":6,"group":"Lowlands","place":"Birch Hollow","profile":"xp"},
+  {"id":"tree_oak","name":"Oak stand","tier":2,"levelReq":10,"group":"Lowlands","place":"Silverbrook Woods","profile":"steady"},
+  {"id":"tree_hazel","name":"Hazel thicket","tier":2,"levelReq":16,"group":"Lowlands","place":"Hearthwood Hedgerow","profile":"materials"},
+  {"id":"tree_willow","name":"Willow bank","tier":3,"levelReq":20,"group":"Riverlands","place":"Reedmere Willows","profile":"steady"},
+  {"id":"tree_alder","name":"Alder marsh","tier":3,"levelReq":26,"group":"Riverlands","place":"Alderfen","profile":"materials"},
+  {"id":"tree_maple","name":"Maple vale","tier":4,"levelReq":30,"group":"Riverlands","place":"Redleaf Vale","profile":"xp"},
+  {"id":"tree_driftwood","name":"Driftwood shore","tier":4,"levelReq":36,"group":"Riverlands","place":"Reedmere Shore","profile":"steady"},
+  {"id":"tree_mangrove","name":"Mangrove estuary","tier":4,"levelReq":39,"group":"Riverlands","place":"Redleaf Estuary","profile":"materials"},
+  {"id":"tree_yew","name":"Yew ridge","tier":5,"levelReq":42,"group":"Highlands","place":"Thornwatch Yews","profile":"materials"},
+  {"id":"tree_pine","name":"Pine slope","tier":5,"levelReq":48,"group":"Highlands","place":"Pinecrest Slope","profile":"xp"},
+  {"id":"tree_ironwood","name":"Ironwood crag","tier":6,"levelReq":55,"group":"Highlands","place":"Ironridge Forest","profile":"steady"},
+  {"id":"tree_cedar","name":"Cliff cedar","tier":6,"levelReq":62,"group":"Highlands","place":"Cedar Ledge","profile":"materials"},
+  {"id":"tree_spiritwood","name":"Spiritwood thicket","tier":7,"levelReq":68,"group":"Wilderlands","place":"Spiritfen Thicket","profile":"xp"},
+  {"id":"tree_blackthorn","name":"Blackthorn brake","tier":7,"levelReq":74,"group":"Wilderlands","place":"Blackthorn Brake","profile":"materials"},
+  {"id":"tree_wyrmwood","name":"Wyrmwood canopy","tier":8,"levelReq":80,"group":"Wilderlands","place":"Wyrmreach Canopy","profile":"steady"},
+  {"id":"tree_bloodwood","name":"Bloodwood hollow","tier":8,"levelReq":86,"group":"Wilderlands","place":"Bloodwood Hollow","profile":"materials"},
+  {"id":"tree_elder_starwood","name":"Elder Starwood glade","tier":9,"levelReq":92,"group":"Outer Realm","place":"Starfall Glade","profile":"xp"},
+  {"id":"tree_abyssal_worldroot","name":"Abyssal Worldroot","tier":10,"levelReq":105,"group":"Outer Realm","place":"Worldroot Hollow","profile":"steady"},
+  {"id":"tree_voidbloom","name":"Voidbloom grove","tier":10,"levelReq":112,"group":"Outer Realm","place":"Voidbloom Verge","profile":"materials"}
+]
