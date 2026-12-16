@@ -9,7 +9,7 @@ export type Permille = number;
 export type Milli = number;
 
 export type Pillar = 'gathering' | 'artisan' | 'support' | 'combat' | 'hybrid';
-export type ToolSlot = 'hatchet' | 'pickaxe' | 'hammer' | 'harpoon' | 'chisel' | 'trowel';
+export type ToolSlot = 'hatchet' | 'pickaxe' | 'hammer' | 'rod' | 'skillet' | 'chisel' | 'trowel';
 export type Stack = readonly [item: ItemId, quantity: number];
 
 export interface Skill {
@@ -36,6 +36,8 @@ export interface TrainingNode {
   inputs: readonly Stack[];      // empty for gathering
   outputs: readonly Stack[];
   rareDrops: readonly RareDrop[];
+  place?: string;                // where it happens, shown in the list
+  burn?: { permille: Permille; fadeLevels: number };  // batch recipes that can fail
   requires?: readonly Requirement[];  // gates beyond the main skill level
 }
 
@@ -52,7 +54,7 @@ export interface Tool {
 
 interface ItemBase { id: ItemId; name: string; tier: number; color: string }
 export type Item =
-  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'essence' | 'rare' })
+  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'fish' | 'essence' | 'rare' })
   | (ItemBase & { kind: 'tool'; tool: Tool })
   | (ItemBase & { kind: 'food'; heals: number })
   | (ItemBase & { kind: 'potion'; modifiers: readonly Modifier[]; durationTicks: number })

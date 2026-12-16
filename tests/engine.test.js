@@ -8,8 +8,8 @@ ok('XP curve: 92 is half of 99, runs to 120', () => {
   assert(Math.abs(E.XP_TABLE[92] / E.XP_TABLE[99] - 0.5) < 0.001);
   for (let l = 1; l <= 120; l++) { assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000), l); if (l > 1) assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000 - 1), l - 1); }
 });
-ok('roster has 29 skills and 3 live ones', () => {
-  assert.equal(Object.keys(E.ROSTER).length, 29); assert.deepEqual(Object.keys(E.SKILLS), ['forestry', 'quarrying', 'forging']);
+ok('roster has 30 skills and 5 live ones', () => {
+  assert.equal(Object.keys(E.ROSTER).length, 30); assert.deepEqual(Object.keys(E.SKILLS), ['forestry', 'quarrying', 'angling', 'forging', 'provisioning']);
 });
 ok('every input is obtainable and gated no higher than its recipe', () => {
   for (const n of Object.values(E.NODES)) for (const [id] of [...n.inputs, ...n.outputs]) {
@@ -38,6 +38,16 @@ ok('offline === live for random saves, splits and haste (400 cases)', () => {
 ok('forging stops on empty materials, never goes negative', () => {
   const s = E.newState(3); s.bank = { copper_ore: 5, tin_ore: 3 }; E.start(s, 'smelt_bronze');
   const r = E.advance(s, 86400); assert.equal(r.stopped, 'materials'); assert.deepEqual(s.bank, { copper_ore: 2, bronze_bar: 3 });
+});
+ok('cooking burns about 30% at the requirement and never 15 levels above it', () => {
+  const s = E.newState(8), n = E.NODES.cook_trout; assert.equal(E.burnChance({ ...s, xp: { ...s.xp, provisioning: E.XP_TABLE[25] * 1000 } }, n), 0);
+  let burnt = 0, all = 0;
+  for (let i = 0; i < 400; i++) { s.xp.provisioning = E.XP_TABLE[10] * 1000; s.bank = { raw_trout: 5, oak_log: 1 }; E.start(s, n.id, 1); const r = E.advance(s, 999); burnt += r.burnt; all += 5; assert.equal((s.bank.cooked_trout || 0) + r.burnt, 5); }
+  assert(burnt / all > 0.25 && burnt / all < 0.34, burnt / all);
+});
+ok('a three-skill save loads with bronze rod and skillet added', () => {
+  const s = E.load({ v: 1, xp: { forestry: 5000 }, bank: {}, equip: { hatchet: 'iron_hatchet' } }, 1);
+  assert.equal(s.equip.hatchet, 'iron_hatchet'); assert.equal(s.equip.rod, 'bronze_rod'); assert.equal(s.equip.skillet, 'bronze_skillet'); assert.equal(s.xp.angling, 0);
 });
 ok('quantity limit, level gates, bad clock, cap, hostile save', () => {
   const s = E.newState(3); s.bank = { bronze_bar: 9, ash_log: 9 }; E.start(s, 'forge_bronze_hatchet', 2); E.advance(s, 9999); assert.equal(s.bank.bronze_hatchet, 2);

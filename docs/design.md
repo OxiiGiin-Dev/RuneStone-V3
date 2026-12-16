@@ -12,9 +12,15 @@
 - XP for level L: `floor(sum(floor(l + 300 * 2^(l/7)), l = 1..L-1) / 4)`. Level 92 is half of 99. The cap is 120.
 - XP split: about 20% per action, 80% on completion.
 
-## Open decisions
+- Cooking: five fish and one log per batch. Each fish has a 30% chance to burn at the required level, falling to 0% fifteen levels later. Burnt fish give no completion XP.
 
-- Pacing: gathering currently takes about 150 hours to level 99 and 850 to level 120.
-- Whether to add Vitality for health. RuneStone had it; the V3 brief does not list it.
-- The name Seafaring.
+## Settled
+
+- Pacing: gathering takes about 150 hours to level 99 and 850 to level 120. Balance new skills against this.
+- Vitality is the health skill, which makes 30 skills.
+- Sailing is called Seafaring.
+
+## Open
+
 - Offline cap: currently 24 hours.
+- Food healing values are provisional until Vitality sets a health total.

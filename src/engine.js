@@ -43,6 +43,7 @@ const createEngine = content => {
 
   addItem({ id: 'amber_resin', name: 'Amber resin', kind: 'rare', tier: 1, color: '#f2a33a' });
   addItem({ id: 'geode', name: 'Rough geode', kind: 'rare', tier: 1, color: '#c08ad0' });
+  addItem({ id: 'tide_pearl', name: 'Tide pearl', kind: 'rare', tier: 1, color: '#f4ede4' });
   addItem({ id: 'tin_ore', name: 'Tin ore', kind: 'ore', tier: 1, color: '#cfd3d6' });
   addItem({ id: 'coal', name: 'Coal', kind: 'ore', tier: 3, color: '#3b3f45' });
 
@@ -71,8 +72,18 @@ const createEngine = content => {
     addNode({ id: `smelt_${m}`, skill: 'forging', group: 'Bars', name: barName, tier: T.t, levelReq: T.lv,
       baseActionsRequired: Math.round(T.base * 0.6), xph: Math.round(T.xph * 1.6), inputs: barInputs, outputs: [[T.bar, 1]] });
 
+    // Angling and Provisioning. Cooking works in batches of five, fuelled by one log.
+    const f = slug(T.fish); T.raw = `raw_${f}`; T.food = `cooked_${f}`;
+    addItem({ id: T.raw, name: `Raw ${T.fish.toLowerCase()}`, kind: 'fish', tier: T.t, color: T.fishColor });
+    addItem({ id: T.food, name: `Cooked ${T.fish.toLowerCase()}`, kind: 'food', tier: T.t, color: T.fishColor, heals: T.heals });
+    addNode({ id: `fish_${f}`, skill: 'angling', group: 'Waters', name: T.fish, place: T.water, tier: T.t, levelReq: T.lv,
+      baseActionsRequired: T.base, xph: T.xph, outputs: [[T.raw, 1]], rareDrops: [{ item: 'tide_pearl', oneIn: 64 }] });
+    addNode({ id: `cook_${f}`, skill: 'provisioning', group: 'Rations', name: `Cooked ${T.fish.toLowerCase()}`, tier: T.t, levelReq: T.lv,
+      baseActionsRequired: Math.round(T.base * 2.5), xph: Math.round(T.xph * 1.6), inputs: [[T.raw, 5], [T.log, 1]], outputs: [[T.food, 5]],
+      burn: { permille: 300, fadeLevels: 15 } });
+
     // Tools. Handles need logs, so Forging always leans on Forestry.
-    for (const [slot, label, bars, logs] of [['hatchet', 'Hatchets', 3, 2], ['pickaxe', 'Pickaxes', 3, 2], ['hammer', 'Hammers', 2, 1]]) {
+    for (const [slot, label, bars, logs] of [['hatchet', 'Hatchets', 3, 2], ['pickaxe', 'Pickaxes', 3, 2], ['hammer', 'Hammers', 2, 1], ['rod', 'Rods', 1, 3], ['skillet', 'Skillets', 3, 1]]) {
       const id = `${m}_${slot}`;
       addItem({ id, name: `${T.metal} ${slot}`, kind: 'tool', tier: T.t, color: T.color,
         tool: { slot, skill: SLOTS[slot], levelReq: T.lv, actionMult: T.mult } });
@@ -100,7 +111,7 @@ const createEngine = content => {
       v: SAVE_VERSION, seed: seed >>> 0, rolls: 0,
       xp: Object.fromEntries(Object.keys(SKILLS).map(id => [id, 0])),
       bank: {},
-      equip: { hatchet: 'bronze_hatchet', pickaxe: 'bronze_pickaxe', hammer: 'bronze_hammer' },
+      equip: Object.fromEntries(Object.keys(SLOTS).map(slot => [slot, `bronze_${slot}`])),
       haste: 0,          // permille of extra actions per tick (potions, familiars, perks later)
       act: null,         // { node, p: milli-actions banked, left: completions left or null }
     };
@@ -115,6 +126,8 @@ const createEngine = content => {
   }
   const ratePerTick = s => 1000 + s.haste;     // milli-actions per tick
   const hasInputs = (s, n) => n.inputs.every(([id, q]) => (s.bank[id] || 0) >= q);
+  // Share of a batch that burns: falls in a straight line to zero, fadeLevels above the requirement.
+  const burnChance = (s, n) => n.burn ? Math.max(0, n.burn.permille * (1 - (level(s, n.skill) - n.levelReq) / n.burn.fadeLevels)) / 1000 : 0;
   const canWork = (s, n) => level(s, n.skill) >= n.levelReq;
 
   // Counter-based RNG: roll k depends only on (seed, k), never on when it ran.
@@ -125,7 +138,7 @@ const createEngine = content => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  const newReport = () => ({ ticks: 0, completions: 0, gained: {}, spent: {}, xp: {}, levels: [], rares: [], stopped: null });
+  const newReport = () => ({ ticks: 0, completions: 0, gained: {}, spent: {}, xp: {}, levels: [], rares: [], burnt: 0, stopped: null });
   function give(s, r, id, q) { s.bank[id] = (s.bank[id] || 0) + q; r.gained[id] = (r.gained[id] || 0) + q; }
   function grantXp(s, r, skill, milli) {
     const before = level(s, skill), old = s.xp[skill];
@@ -154,9 +167,14 @@ const createEngine = content => {
         s.bank[id] -= q; if (!s.bank[id]) delete s.bank[id];
         r.spent[id] = (r.spent[id] || 0) + q;
       }
-      for (const [id, q] of n.outputs) give(s, r, id, q);
+      let share = 1;                           // burnt food earns no completion XP
+      if (n.burn) {
+        const chance = burnChance(s, n), [id, q] = n.outputs[0]; let made = 0;
+        for (let i = 0; i < q; i++) if (roll(s.seed, s.rolls++) >= chance) made++;
+        if (made) give(s, r, id, made); r.burnt += q - made; share = made / q;
+      } else for (const [id, q] of n.outputs) give(s, r, id, q);
       for (const d of n.rareDrops) if (roll(s.seed, s.rolls++) < 1 / d.oneIn) { give(s, r, d.item, 1); r.rares.push(d.item); }
-      grantXp(s, r, n.skill, Math.round(n.xpPerCompletion * 1000));
+      grantXp(s, r, n.skill, Math.round(n.xpPerCompletion * 1000 * share));
       r.completions++;
       if (s.act.left !== null && --s.act.left <= 0) { r.stopped = 'done'; s.act = null; }
     }
@@ -206,6 +224,6 @@ const createEngine = content => {
   }
 
   return { TICK_MS, MAX_LEVEL, OFFLINE_CAP_TICKS, TIERS, ROSTER, SKILLS, SLOTS, ITEMS, NODES, XP_TABLE, levelForXp, level, newState, load,
-    actionsRequired, ratePerTick, hasInputs, canWork, advance, newReport, start, stop, equip, offlineTicks };
+    actionsRequired, burnChance, ratePerTick, hasInputs, canWork, advance, newReport, start, stop, equip, offlineTicks };
 };
 if (typeof module !== 'undefined') module.exports = createEngine;

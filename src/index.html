@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RuneStone V3</title>
-<meta name="claude:search" content="A playable idle RPG prototype with Forestry, Quarrying and Forging. The player picks a tree, rock or recipe, watches a segmented action bar fill, and forges better tools that need fewer actions. Deep teal game housing with illustrated forest, quarry and forge scenes. An incremental skilling game in the style of Melvor Idle.">
+<meta name="claude:search" content="A playable idle RPG prototype with Forestry, Quarrying, Angling, Forging and Provisioning. The player picks a tree, rock, fishing spot or recipe, watches a segmented action bar fill, and forges better tools that need fewer actions. Deep teal game housing with illustrated forest, quarry, lake, forge and camp scenes. An incremental skilling game in the style of Melvor Idle.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0f2d35;--panel:#18414a;--well:#0c242b;--line:#2f616a;--ink:#f1f5e9;--soft:#b4cdc8;--hot:#ff8668;--hotink:#33110a;--good:#9fdc8c}
@@ -23,7 +23,7 @@ button.hot{background:var(--hot);color:var(--hotink);font-weight:700}
 header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
 header h1{font-size:34px}
 .note{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--panel);padding:10px 14px;border-radius:8px}
-#skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 #skills button{background:var(--panel);text-align:left;display:grid;gap:5px;padding:10px 12px;border-bottom:4px solid transparent}
 #skills button[aria-pressed=true]{background:#24565f;border-color:var(--hot)}
 #skills b{font:700 21px/1 Grenze,Georgia,serif}#skills .top{display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap}
@@ -31,9 +31,9 @@ header h1{font-size:34px}
 #skills small{font-size:14px;color:var(--soft)}
 @media(max-width:480px){#skills button{padding:9px 8px}#skills b{font-size:17px}}
 </style>
-<header><h1>RuneStone</h1><span class="soft">V3 preview with Forestry, Quarrying and Forging</span></header>
+<header><h1>RuneStone</h1><span class="soft">V3 preview with Forestry, Quarrying, Angling, Forging and Provisioning</span></header>
 <div class="note" id="paused" hidden><span>This game is open in another tab, so this one is paused.</span><button id="takeover" class="hot">Play here</button></div>
-<div class="note" id="skip"><span>New save. You need level 10 in all three skills to make and use an Iron hatchet, about 14 minutes for each gathering skill.</span><button id="skipBtn">Skip to level 10</button></div>
+<div class="note" id="skip"><span>New save. You need level 10 in Forestry, Quarrying and Forging to make and use an Iron hatchet, about 14 minutes for each gathering skill.</span><button id="skipBtn">Skip to level 10</button></div>
 <nav id="skills" aria-label="Skills"></nav>
 
 <style>
@@ -43,7 +43,7 @@ main{display:grid;gap:14px;align-items:start}
 #stage{border-radius:10px;overflow:hidden;background:var(--well)}
 #scene{display:block;width:100%;height:clamp(200px,34vw,330px)}
 #arm{transform-box:view-box;transform-origin:262px 196px}
-#arm.hit{animation:hit .42s ease-out}@keyframes hit{0%{transform:rotate(-62deg)}45%{transform:rotate(16deg)}100%{transform:rotate(0)}}
+#arm.hit{animation:hit .42s ease-out}@keyframes hit{0%{transform:rotate(var(--up,-62deg))}45%{transform:rotate(var(--down,16deg))}100%{transform:rotate(0)}}
 #work.hit{animation:shake .3s .16s}#work{transform-box:fill-box;transform-origin:50% 100%}@keyframes shake{30%{transform:rotate(.9deg)}70%{transform:rotate(-.6deg)}}
 #read{padding:14px 16px 16px;display:grid;gap:10px}
 #read .row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
@@ -114,7 +114,7 @@ dialog ul{padding-left:20px;margin:10px 0 18px}
 const E = Engine, $ = id => document.getElementById(id), KEY = 'runestone-v3.save', OWN = 'runestone-v3.owner';
 const ME = Math.random().toString(36).slice(2), calm = matchMedia('(prefers-reduced-motion:reduce)');
 const fmt = n => Math.floor(n).toLocaleString('en-US');
-const VERB = { Trees: 'Chop', Rocks: 'Mine', Bars: 'Smelt', Hatchets: 'Forge', Pickaxes: 'Forge', Hammers: 'Forge' };
+const VERB = { Trees: 'Chop', Rocks: 'Mine', Bars: 'Smelt', Hatchets: 'Forge', Pickaxes: 'Forge', Hammers: 'Forge', Rods: 'Forge', Skillets: 'Forge', Waters: 'Fish', Rations: 'Cook' };
 let S, last, carry = 0, speed = 1, paused = false, view = 'forestry', group = { forging: 'Bars' }, qty = null, lastRate = '';
 
 /* ---- Art: every sprite is a small function of tier colour ---- */
@@ -123,9 +123,18 @@ const ART = {
   ore: c => `<path d="M6 33 11 17l12-8 13 6 4 16-9 7H13z" fill="#77878a"/><path d="M11 17l12-8 13 6-11 5z" fill="#a3b1b1"/><path d="M36 15l4 16-9 7-6-18z" fill="#56666a"/><path d="M13 23l6-2 2 6-6 3zM27 24l5-3 2 6-5 3zM18 33l5-2 2 4-5 1z" fill="${c}" stroke="#0004"/>`,
   bar: c => `<path d="M4 31 12 18h24l5 13z" fill="${c}"/><path d="M12 18h24l-3 5H15z" fill="#fff" opacity=".45"/><path d="M4 31h37v5H4z" fill="${c}"/><path d="M4 31h37v5H4z" fill="#000" opacity=".35"/>`,
   rare: c => `<path d="M22 6 35 18 22 39 9 18z" fill="${c}"/><path d="M22 6 35 18H22z" fill="#fff" opacity=".4"/><path d="M22 39V18H9z" fill="#000" opacity=".22"/>`,
+  fish: c => `<path d="M4 23Q17 8 33 21l8-8q-2 10 0 20l-8-8Q17 38 4 23z" fill="${c}"/><path d="M4 23q13 15 29 2l8 8q-1-5-1-9H5z" opacity=".2"/><circle cx="12" cy="20" r="2" fill="#17262b"/><path d="M18 15q4 8 0 16" fill="none" stroke="#0005" stroke-width="1.5"/>`,
+  food: c => `<ellipse cx="22" cy="29" rx="20" ry="9" fill="#dfe6e2"/><ellipse cx="22" cy="28" rx="14" ry="5.5" fill="#b9c6c1"/><path d="M8 24q12-13 23-3l6-5q-1 7 0 12l-6-4Q19 34 8 24z" fill="${c}"/><path d="M15 19l3 9M20 17l3 10M25 18l2 7" stroke="#4a2c1c" stroke-width="2" opacity=".6"/>`,
+  rod: c => `<path d="M10 42 39 3l2 1-27 40z" fill="#8f623f"/><path d="M10 42l7-9 4 2-7 9z" fill="#5a3a27"/><circle cx="20" cy="33" r="4.5" fill="${c}"/><circle cx="20" cy="33" r="1.6" fill="#0006"/><path d="M39 3l2 1-5 8-2-1z" fill="${c}"/>`,
+  skillet: c => `<path d="M2 24h18v5H2z" fill="#5a3a27"/><path d="M16 23h27q0 11-13 11T16 23z" fill="${c}"/><path d="M16 23h27q0 11-13 11T16 23z" opacity=".3"/><ellipse cx="29.5" cy="23" rx="13.5" ry="4" fill="${c}"/>`,
   hatchet: c => `<path d="M12 39 29 9l4 2-17 30z" fill="#8f623f"/><path d="M24 9q-11-3-15 8 8-1 12 5l10-11z" fill="${c}"/><path d="M9 17q8-1 12 5l1-2q-5-6-13-5z" fill="#fff" opacity=".6"/>`,
   pickaxe: c => `<path d="M20 12h5l-1 29h-4z" fill="#8f623f"/><path d="M3 21Q12 6 22 7q11-1 19 14-10-8-19-8T3 21z" fill="${c}"/><path d="M3 21Q12 6 22 7v2Q12 9 3 21z" fill="#fff" opacity=".5"/>`,
   hammer: c => `<path d="M20 18h5v23h-5z" fill="#8f623f"/><path d="M9 7h24l4 5v8H9z" fill="${c}"/><path d="M9 7h24l2 3H9z" fill="#fff" opacity=".5"/><path d="M9 17h28v3H9z" opacity=".3"/>`,
+};
+// How each tool sits in the hand, and how far the arm swings.
+const GRIP = {
+  hatchet: { at: 'translate(286 124) rotate(12) scale(1.75) translate(44 0) scale(-1 1)' }, pickaxe: { at: 'translate(286 124) rotate(12) scale(1.75)' }, hammer: { at: 'translate(286 132) rotate(18) scale(1.75)' },
+  rod: { at: 'translate(287 90) scale(2.6)', swing: '--up:-7deg;--down:3deg' }, skillet: { at: 'translate(308 130) scale(2.6)', swing: '--up:-9deg;--down:3deg' },
 };
 const artOf = it => ART[it.tool ? it.tool.slot : it.kind](it.color);
 const icon = id => `<svg class="ico" viewBox="0 0 44 44" aria-hidden="true">${artOf(E.ITEMS[id])}</svg>`;
@@ -141,6 +150,9 @@ function treeArt(T) {
 const rockArt = c => `<path d="M306 264 322 176l50-56 78-8 58 50 18 102z" fill="#78898d"/><path d="M322 176l50-56 78-8-40 62z" fill="#a9b8b8"/><path d="M450 112l58 50 18 102h-90l-26-90z" fill="#55666b"/><g fill="${c}"><path d="M346 182l20-10 8 22-20 12zM388 208l24-8 6 22-22 10zM440 156l20-6 8 22-18 8zM464 214l20-8 10 22-22 8zM376 138l18-8 8 12-18 8zM330 226l16-8 8 18-16 8z"/></g><g fill="#fff" opacity=".35"><path d="M346 182l20-10 2 6-19 10zM388 208l24-8 1 6-23 8zM440 156l20-6 2 5-20 7z"/></g>`;
 const forgeArt = c => `<path d="M470 264V96l26-40h70l26 40v168z" fill="#4a3f4a"/><path d="M490 264v-74q40-46 80 0v74z" fill="#1c1218"/><path d="M500 264q-6-36 16-46-2 18 10 14 2-26 16-34 0 22 14 32 10 12 2 34z" fill="#ff7a3d"/><path d="M514 264q0-22 14-28 12 10 14 28z" fill="#ffd98a"/><path d="M330 208h118q-4 20-34 22v16l20 18h-84l20-18v-16q-34-2-40-22z" fill="#39474e"/><path d="M330 208h118l-2 7H332z" fill="#7d9097"/><path d="M356 198h60l5 10h-70z" fill="${c}"/><path d="M356 198h60l2 4h-64z" fill="#fff" opacity=".5"/>`;
 
+const lakeArt = c => `<path d="M352 264q40-14 290-12v48H330z" fill="#3f93ab"/><path d="M352 264q40-14 290-12v6q-240-2-292 12z" fill="#a5dbe2"/><g fill="none" stroke="#a5dbe2" stroke-width="3" stroke-linecap="round"><path d="M520 276h52M430 288h44M570 290h30"/><ellipse cx="452" cy="268" rx="24" ry="4"/></g><circle cx="452" cy="262" r="6" fill="#f0f4e8"/><path d="M446 262a6 6 0 0 1 12 0z" fill="#d7363d"/><g transform="translate(508 168) rotate(-24) scale(2)">${ART.fish(c)}</g><g fill="#d8f2f4"><circle cx="530" cy="256" r="4"/><circle cx="574" cy="246" r="5"/><circle cx="596" cy="256" r="3"/></g>`;
+const campArt = () => `<path d="M470 264 552 108l82 156z" fill="#c9995f"/><path d="M552 108l82 156h-46z" fill="#9a6f45"/><path d="M526 264l26-110 22 110z" fill="#4b3227"/><path d="M346 268l88-16 3 9-88 14z" fill="#6f4a33"/><path d="M350 252l86 16-3 8-86-14z" fill="#8a5d40"/><path d="M362 256q-8-28 16-42 0 14 10 14 0-18 14-26 0 18 12 26 12 12 2 28z" fill="#ff7a3d"/><path d="M376 258q0-18 14-26 14 10 12 26z" fill="#ffd98a"/>`;
+
 let sceneKey = '';
 function drawScene() {
   const n = S.act ? E.NODES[S.act.node] : null, skill = n ? n.skill : view, T = E.TIERS[n ? n.tier - 1 : 0];
@@ -150,16 +162,18 @@ function drawScene() {
   const bg = { // three painted depth layers per place
     forestry: `<path d="M0 0h640v300H0z" fill="url(#g1)"/><circle cx="150" cy="84" r="34" fill="#fff1cf"/><path d="M0 190q90-60 190-30t200-20 250 20v140H0z" fill="#7fb3a6"/><g fill="#3f8078">${[20, 66, 108, 560, 604, 512].map((x, i) => `<path d="M${x - 24} 236 ${x} ${116 + i % 3 * 22} ${x + 24} 236z"/>`).join('')}</g><path d="M0 232q150-26 330-8t310-6v82H0z" fill="#3c7a52"/><path d="M0 262q200-18 640 0v38H0z" fill="#2c5f45"/>`,
     quarrying: `<path d="M0 0h640v300H0z" fill="url(#g2)"/><path d="M0 150 70 70l60 60 80-90 90 110 110-96 100 88 70-60 60 50v160H0z" fill="#b98d76"/><path d="M0 210 90 150l90 50 110-50 120 46 130-60 100 60v94H0z" fill="#946a5c"/><path d="M0 250q300-30 640-6v56H0z" fill="#704d48"/><path d="M0 272q300-16 640-4v32H0z" fill="#5a3c3b"/>`,
+    angling: `<path d="M0 0h640v300H0z" fill="url(#g2)"/><circle cx="560" cy="62" r="28" fill="#fff6dc"/><path d="M0 170q110-64 220-20t210-30 210 40v140H0z" fill="#79aeb2"/><path d="M0 214q160-40 320-12t320-8v106H0z" fill="#4c8a86"/><path d="M0 246q190-26 360 12l20 42H0z" fill="#5a8f57"/><g fill="none" stroke="#3f6f45" stroke-width="5" stroke-linecap="round"><path d="M70 262q-4-40-14-58M84 262q0-40 8-66M100 262q4-30 16-46"/></g>`,
+    provisioning: `<path d="M0 0h640v300H0z" fill="url(#g3)"/><circle cx="120" cy="66" r="24" fill="#ffeec2"/><g fill="#3d5066">${[20, 74, 140, 196, 330, 430, 480].map((x, i) => `<path d="M${x - 34} 250 ${x} ${84 + i % 3 * 26} ${x + 34} 250z"/>`).join('')}</g><path d="M0 236q200-24 640 4v60H0z" fill="#4a5a4c"/><path d="M0 262q220-14 640 2v36H0z" fill="#3a473e"/>`,
     forging: `<path d="M0 0h640v300H0z" fill="#5b3436"/><g fill="#6f4242">${[0, 1, 2, 3, 4, 5].map(r => [0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i * 100 - (r % 2) * 50 + 4}" y="${r * 42 + 4}" width="92" height="34" rx="4"/>`).join('')).join('')}</g><path d="M0 250h640v50H0z" fill="#2f2026"/><g transform="translate(60 60)"><path d="M0 0h130v8H0z" fill="#2f2026"/><g transform="translate(4 6)">${['hatchet', 'pickaxe', 'hammer'].map((k, i) => `<g transform="translate(${i * 42} 0)">${ART[k](E.ITEMS[S.equip[k]].color)}</g>`).join('')}</g></g>`,
   }[skill];
-  const work = skill === 'forestry' ? treeArt(T) : skill === 'quarrying' ? rockArt(out ? out.color : '#c98850') : forgeArt(out ? out.color : '#7d9097');
-  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#f6b99b"/><stop offset=".7" stop-color="#fbe3bd"/></linearGradient><linearGradient id="g2" x2="0" y2="1"><stop stop-color="#7cc0d0"/><stop offset=".8" stop-color="#f3e2c2"/></linearGradient></defs>${bg}
+  const work = skill === 'forestry' ? treeArt(T) : skill === 'quarrying' ? rockArt(out ? out.color : '#c98850') : skill === 'angling' ? lakeArt(out ? out.color : '#c9a27c') : skill === 'provisioning' ? campArt() : forgeArt(out ? out.color : '#7d9097');
+  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#f6b99b"/><stop offset=".7" stop-color="#fbe3bd"/></linearGradient><linearGradient id="g2" x2="0" y2="1"><stop stop-color="#7cc0d0"/><stop offset=".8" stop-color="#f3e2c2"/></linearGradient><linearGradient id="g3" x2="0" y2="1"><stop stop-color="#5d6f9a"/><stop offset=".8" stop-color="#f0a987"/></linearGradient></defs>${bg}
   <ellipse cx="${skill === 'forging' ? 392 : 410}" cy="265" rx="120" ry="9" opacity=".25"/><g id="work">${work}</g>
   <ellipse cx="246" cy="268" rx="44" ry="7" opacity=".28"/>
   <path d="M230 216h15l-2 48h-19zM250 216h15l6 48h-18z" fill="#3a3550"/><path d="M220 258h24v9h-26zM252 258h24q4 4 2 9h-26z" fill="#4c2f26"/>
   <path d="M222 168q24-14 46 0l4 56h-54z" fill="#b5413f"/><path d="M250 162q12 1 18 6l4 56h-18z" opacity=".2"/><path d="M218 210h54v9h-54z" fill="#4c2f26"/><path d="M241 210h9v9h-9z" fill="#f0c04a"/>
   <circle cx="247" cy="142" r="21" fill="#e5ab83"/><path d="M225 144q-4-28 23-28 24 0 21 22-12 2-20-6-8 12-24 12z" fill="#5a3325"/><circle cx="259" cy="143" r="2.4" fill="#2a1a18"/><path d="M246 163q14 0 20-12 4 14-8 19-8 2-12-7z" fill="#5a3325"/>
-  <g id="arm"><g transform="translate(286 ${slot === 'hammer' ? 132 : 124}) rotate(${slot === 'hammer' ? 18 : 12}) scale(1.75 1.75) ${slot === 'hatchet' ? 'translate(44 0) scale(-1 1)' : ''}">${ART[slot](tool.color)}</g><path d="M252 176q4-9 14-4l54 18q6 10-4 14l-56-12z" fill="#983433"/><circle cx="318" cy="197" r="8.5" fill="#e5ab83"/></g>`;
+  <g id="arm" style="${GRIP[slot].swing || ''}"><g transform="${GRIP[slot].at}">${ART[slot](tool.color)}</g>${slot === 'rod' ? '<path d="M392 98Q440 170 452 258" fill="none" stroke="#f0f4e8" stroke-width="1.5"/>' : slot === 'skillet' && out ? `<g transform="translate(364 160) scale(1.15)">${ART.fish(out.color)}</g>` : ''}<path d="M252 176q4-9 14-4l54 18q6 10-4 14l-56-12z" fill="#983433"/><circle cx="318" cy="197" r="8.5" fill="#e5ab83"/></g>`;
 }
 
 /* ---- Lists rebuild only when their structure changes; counts update in place ---- */
@@ -182,14 +196,14 @@ function drawSkills() {
 }
 function drawSpots() {
   const all = Object.values(E.NODES).filter(n => n.skill === view), groups = [...new Set(all.map(n => n.group))], g = groups.length > 1 ? group[view] || groups[0] : groups[0];
-  text('spotsTitle', { forestry: 'Choose a tree', quarrying: 'Choose a rock', forging: 'Choose what to make' }[view]);
+  text('spotsTitle', { forestry: 'Choose a tree', quarrying: 'Choose a rock', forging: 'Choose what to make', angling: 'Choose where to fish', provisioning: 'Choose what to cook' }[view]);
   put('groups', groups.length > 1 ? groups.map(x => `<button data-k="g-${x}" data-g="${x}" aria-pressed="${x === g}">${x}</button>`).join('') : ''); $('groups').hidden = groups.length < 2;
-  $('qty').hidden = view !== 'forging'; put('qty', [[1, 'Make 1'], [10, 'Make 10'], [null, 'Make all']].map(([q, l]) => `<button data-k="q-${q}" data-q="${q}" aria-pressed="${q === qty}">${l}</button>`).join(''));
+  $('qty').hidden = E.SKILLS[view].pillar !== 'artisan'; put('qty', [[1, 'Make 1'], [10, 'Make 10'], [null, 'Make all']].map(([q, l]) => `<button data-k="q-${q}" data-q="${q}" aria-pressed="${q === qty}">${l}</button>`).join(''));
   const lv = E.level(S, view), ns = all.filter(n => n.group === g);
   put('list', ns.map(n => {
     const open = E.canWork(S, n), need = E.actionsRequired(S, n), base = n.baseActionsRequired, on = S.act && S.act.node === n.id, can = E.hasInputs(S, n);
     const acts = need < base ? `<s>${base}</s> <em>${need} actions</em>` : `${base} actions`;
-    return `<div class="spot ${open ? '' : 'lock'} ${on ? 'on' : ''}">${icon(n.outputs[0][0])}<div><h3>${n.name}</h3><p class="num">${acts}, ${need} s, ${n.xpPerCompletion + Math.round(need * n.xpPerAction * 10) / 10} XP each</p>${n.inputs.length ? `<p class="num">${n.inputs.map(([id, q]) => `<span class="need" data-need="${id}" data-q="${q}">${E.ITEMS[id].name} <b></b></span>`).join(' ')}</p>` : ''}</div>${on ? `<button disabled data-k="${n.id}">Working</button>` : open ? `<button class="${can ? 'hot' : ''}" data-k="${n.id}" data-go="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.group]}</button>` : `<span class="soft">Level ${n.levelReq}</span>`}</div>`;
+    return `<div class="spot ${open ? '' : 'lock'} ${on ? 'on' : ''}">${icon(n.outputs[0][0])}<div><h3>${n.name}</h3><p class="num">${acts}, ${need} s, ${(Math.round((n.xpPerCompletion + need * n.xpPerAction) * 10) / 10).toLocaleString('en-US')} XP ${n.burn ? 'per batch' : 'each'}</p>${n.place ? `<p>${n.place}</p>` : ''}${n.burn ? `<p class="num">Makes ${n.outputs[0][1]}, heals ${E.ITEMS[n.outputs[0][0]].heals} each, ${open ? `${Math.round(E.burnChance(S, n) * 100)}% burn` : 'can burn'}</p>` : ''}${n.inputs.length ? `<p class="num">${n.inputs.map(([id, q]) => `<span class="need" data-need="${id}" data-q="${q}">${E.ITEMS[id].name} <b></b></span>`).join(' ')}</p>` : ''}</div>${on ? `<button disabled data-k="${n.id}">Working</button>` : open ? `<button class="${can ? 'hot' : ''}" data-k="${n.id}" data-go="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.group]}</button>` : `<span class="soft">Level ${n.levelReq}</span>`}</div>`;
   }).join(''));
   for (const e of document.querySelectorAll('[data-need]')) { const have = S.bank[e.dataset.need] || 0, q = +e.dataset.q, v = `${fmt(have)}/${q}`; if (e.lastChild.textContent !== v) { e.lastChild.textContent = v; e.classList.toggle('no', have < q); } }
 }
@@ -215,7 +229,7 @@ function drawTask() {
   text('task', n.name); if (key !== lastRate) { lastRate = key;
     $('pips').style.background = `repeating-linear-gradient(90deg,transparent 0 calc(100%/${need} - 2px),#06171c calc(100%/${need} - 2px) calc(100%/${need}))`; $('bar').setAttribute('aria-valuemax', need); }
   const perHour = 3600 * rate / need;
-  text('rate', `${rate} action per second, ${fmt(perHour)} items per hour, ${fmt(perHour * n.xpPerCompletion + 3600 * rate * n.xpPerAction)} XP per hour${S.act.left ? `, ${S.act.left} left` : ''}`);
+  text('rate', `${rate} action per second, ${fmt(perHour * n.outputs[0][1])} items per hour, ${fmt(perHour * n.xpPerCompletion + 3600 * rate * n.xpPerAction)} XP per hour${S.act.left ? `, ${S.act.left} left` : ''}`);
 }
 function drawBar() {                       // every frame: glide between ticks
   if (!S.act) return; const need = E.actionsRequired(S, E.NODES[S.act.node]), p = S.act.p / 1000, glide = calm.matches || paused ? 0 : carry / E.TICK_MS * E.ratePerTick(S) / 1000;
@@ -242,7 +256,7 @@ function catchUp(gapMs) {
   if (!was || !o.ticks) return;
   const r = E.advance(S, o.ticks), h = Math.floor(gapMs / 3600000), m = Math.floor(gapMs / 60000) % 60, li = (o, f) => Object.entries(o).map(f).join('');
   if (gapMs < 60000) { react(r); return; }
-  $('dlgB').innerHTML = `<p style="margin:10px 0">${was} for ${h ? h + ' h ' : ''}${m} min${o.capped ? '. Only the first 24 hours count' : ''}${r.stopped === 'materials' ? `. You ran out of materials after ${fmt(r.ticks / 60)} min` : ''}.</p><ul class="num">${li(r.xp, ([k, v]) => `<li>${fmt(v / 1000)} ${E.SKILLS[k].name} XP</li>`)}${r.levels.length ? `<li>Level ${r.levels[0].from} to ${r.levels[r.levels.length - 1].to}</li>` : ''}${li(r.gained, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} gained</li>`)}${li(r.spent, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} used</li>`)}</ul>`;
+  $('dlgB').innerHTML = `<p style="margin:10px 0">${was} for ${h ? h + ' h ' : ''}${m} min${o.capped ? '. Only the first 24 hours count' : ''}${r.stopped === 'materials' ? `. You ran out of materials after ${fmt(r.ticks / 60)} min` : ''}.</p><ul class="num">${r.burnt ? `<li>${fmt(r.burnt)} burnt</li>` : ''}${li(r.xp, ([k, v]) => `<li>${fmt(v / 1000)} ${E.SKILLS[k].name} XP</li>`)}${r.levels.length ? `<li>Level ${r.levels[0].from} to ${r.levels[r.levels.length - 1].to}</li>` : ''}${li(r.gained, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} gained</li>`)}${li(r.spent, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} used</li>`)}</ul>`;
   if (!$('dlg').open) $('dlg').showModal();
 }
 function pump() {
@@ -256,7 +270,7 @@ function frame() { pump(); drawBar(); requestAnimationFrame(frame); }
 /* ---- Input ---- */
 const on = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { f(b); drawAll(); drawBar(); save(); } });
 on('skills', b => view = b.dataset.k); on('groups', b => group[view] = b.dataset.g); on('qty', b => qty = b.dataset.q === 'null' ? null : +b.dataset.q);
-on('list', b => { const err = E.start(S, b.dataset.go, view === 'forging' ? qty : null); if (err) say(err); else { carry = 0; text('say', ''); } });
+on('list', b => { const err = E.start(S, b.dataset.go, E.SKILLS[view].pillar === 'artisan' ? qty : null); if (err) say(err); else { carry = 0; text('say', ''); } });
 on('stop', () => E.stop(S));
 on('tools', b => { const it = E.ITEMS[b.dataset.eq], n = sampleNode(it.tool.skill), a = E.actionsRequired(S, n), err = E.equip(S, it.id);
   if (err) return say(err); say(`${it.name} equipped. ${n.name}: ${a} to ${E.actionsRequired(S, n)} actions.`); $('bar').classList.remove('flash'); void $('bar').offsetWidth; $('bar').classList.add('flash'); });

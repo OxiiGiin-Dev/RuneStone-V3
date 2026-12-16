@@ -2,7 +2,7 @@
 
 An idle RPG where each resource takes a set number of actions and better tools cut that number. V3 is a fresh start: it keeps RuneStone's names, but no code, mechanics or saves from V1 or V2.
 
-Playable now: Forestry, Quarrying and Forging, across 10 tiers.
+Playable now: Forestry, Quarrying, Angling, Forging and Provisioning, across 10 tiers.
 
 ## Run it
 
@@ -23,4 +23,4 @@ npm run build   # writes dist/index.html, open it in a browser
 | `src/index.html` | The interface. Sends commands to the engine and draws the result. |
 | `tests/` | Engine tests. |
 | `docs/design.md` | Rules the code must keep. |
-| `docs/skills.md` | All 29 skills and their status. |
+| `docs/skills.md` | All 30 skills and their status. |
