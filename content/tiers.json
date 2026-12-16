@@ -1,0 +1,12 @@
+[
+  {"t": 1, "lv": 1, "metal": "Bronze", "wood": "Ash", "mult": 1000, "base": 10, "xph": 5000, "color": "#c98850", "leaf": "#7fa65a", "ore": "Copper ore", "bar": "Bronze bar"},
+  {"t": 2, "lv": 10, "metal": "Iron", "wood": "Oak", "mult": 800, "base": 16, "xph": 9000, "color": "#a7a9ac", "leaf": "#4f8a4b", "ore": "Iron ore", "bar": "Iron bar"},
+  {"t": 3, "lv": 20, "metal": "Steel", "wood": "Willow", "mult": 700, "base": 24, "xph": 15000, "color": "#d5e0e6", "leaf": "#9db15a", "ore": null, "bar": "Steel bar"},
+  {"t": 4, "lv": 30, "metal": "Mithryl", "wood": "Maple", "mult": 620, "base": 34, "xph": 23000, "color": "#6fa8dc", "leaf": "#c8553d", "ore": "Mithryl ore", "bar": "Mithryl bar"},
+  {"t": 5, "lv": 42, "metal": "Adamantite", "wood": "Yew", "mult": 550, "base": 46, "xph": 34000, "color": "#5e9e6b", "leaf": "#3e6f58", "ore": "Adamantite ore", "bar": "Adamantite bar"},
+  {"t": 6, "lv": 55, "metal": "Cobalt", "wood": "Ironwood", "mult": 490, "base": 60, "xph": 48000, "color": "#4c7df0", "leaf": "#6d8378", "ore": "Cobalt ore", "bar": "Cobalt bar"},
+  {"t": 7, "lv": 68, "metal": "Runesteel", "wood": "Spiritwood", "mult": 440, "base": 78, "xph": 65000, "color": "#38bdf8", "leaf": "#a9b4ea", "ore": "Runic ore", "bar": "Runesteel bar"},
+  {"t": 8, "lv": 80, "metal": "Aetherium", "wood": "Wyrmwood", "mult": 400, "base": 98, "xph": 85000, "color": "#7fe3c4", "leaf": "#d0654a", "ore": "Aetherium ore", "bar": "Aetherium bar"},
+  {"t": 9, "lv": 92, "metal": "Sunforged", "wood": "Elder Starwood", "mult": 360, "base": 120, "xph": 108000, "color": "#f5b942", "leaf": "#bfdff2", "ore": "Sunforged ore", "bar": "Sunforged ingot"},
+  {"t": 10, "lv": 105, "metal": "Abyssal Aetherite", "wood": "Abyssal Worldroot", "mult": 330, "base": 150, "xph": 135000, "color": "#7a6ff0", "leaf": "#5a4d94", "ore": "Abyssal Aetherite ore", "bar": "Abyssal Aetherite bar"}
+]

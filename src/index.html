@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RuneStone V3</title>
+<meta name="claude:search" content="A playable idle RPG prototype with Forestry, Quarrying and Forging. The player picks a tree, rock or recipe, watches a segmented action bar fill, and forges better tools that need fewer actions. Deep teal game housing with illustrated forest, quarry and forge scenes. An incremental skilling game in the style of Melvor Idle.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f2d35;--panel:#18414a;--well:#0c242b;--line:#2f616a;--ink:#f1f5e9;--soft:#b4cdc8;--hot:#ff8668;--hotink:#33110a;--good:#9fdc8c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",Candara,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+button,select{font:500 16px/1.2 "Alegreya Sans",Candara,sans-serif;color:var(--ink);background:var(--line);border:0;border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.55;cursor:not-allowed}
+button.hot{background:var(--hot);color:var(--hotink);font-weight:700}
+:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding:14px 16px 40px;display:grid;gap:14px}
+.num{font-variant-numeric:tabular-nums}.soft{color:var(--soft)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+header h1{font-size:34px}
+.note{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--panel);padding:10px 14px;border-radius:8px}
+#skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#skills button{background:var(--panel);text-align:left;display:grid;gap:5px;padding:10px 12px;border-bottom:4px solid transparent}
+#skills button[aria-pressed=true]{background:#24565f;border-color:var(--hot)}
+#skills b{font:700 21px/1 Grenze,Georgia,serif}#skills .top{display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap}
+#skills i,.xp i{display:block;height:100%;background:var(--good)}#skills .xp{height:6px;background:var(--well);border-radius:3px;overflow:hidden}
+#skills small{font-size:14px;color:var(--soft)}
+@media(max-width:480px){#skills button{padding:9px 8px}#skills b{font-size:17px}}
+</style>
+<header><h1>RuneStone</h1><span class="soft">V3 preview with Forestry, Quarrying and Forging</span></header>
+<div class="note" id="paused" hidden><span>This game is open in another tab, so this one is paused.</span><button id="takeover" class="hot">Play here</button></div>
+<div class="note" id="skip"><span>New save. You need level 10 in all three skills to make and use an Iron hatchet, about 14 minutes for each gathering skill.</span><button id="skipBtn">Skip to level 10</button></div>
+<nav id="skills" aria-label="Skills"></nav>
+
+<style>
+main{display:grid;gap:14px;align-items:start}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}}
+.col{display:grid;gap:14px}
+#stage{border-radius:10px;overflow:hidden;background:var(--well)}
+#scene{display:block;width:100%;height:clamp(200px,34vw,330px)}
+#arm{transform-box:view-box;transform-origin:262px 196px}
+#arm.hit{animation:hit .42s ease-out}@keyframes hit{0%{transform:rotate(-62deg)}45%{transform:rotate(16deg)}100%{transform:rotate(0)}}
+#work.hit{animation:shake .3s .16s}#work{transform-box:fill-box;transform-origin:50% 100%}@keyframes shake{30%{transform:rotate(.9deg)}70%{transform:rotate(-.6deg)}}
+#read{padding:14px 16px 16px;display:grid;gap:10px}
+#read .row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
+#task{font-size:28px}#count{font:700 28px/1 Grenze,Georgia,serif}
+#bar{position:relative;height:34px;background:#06171c;border-radius:6px;overflow:hidden}
+#fill{position:absolute;inset:0;background:linear-gradient(#ff9d82,#f26f50);transform-origin:0 50%;transform:scaleX(0)}
+#pips{position:absolute;inset:0}
+#bar.flash{animation:fl .9s}@keyframes fl{0%{box-shadow:0 0 0 4px var(--good)}100%{box-shadow:0 0 0 4px transparent}}
+#say{min-height:25px}
+</style>
+<main><div class="col">
+<section id="stage" aria-label="Current task">
+  <svg id="scene" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Your character at work"></svg>
+  <div id="read">
+    <div class="row"><h2 id="task"></h2><span id="count" class="num"></span></div>
+    <div id="bar" role="progressbar" aria-label="Actions toward the next item" aria-valuemin="0"><div id="fill"></div><div id="pips"></div></div>
+    <div class="row"><span id="rate" class="soft num"></span><button id="stop">Stop</button></div>
+    <div id="say" role="status"></div>
+  </div>
+</section>
+
+<style>
+#spots{background:var(--panel);border-radius:10px;padding:14px 16px}
+.head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:8px}
+h2{font-size:25px}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.spot{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.spot h3{font-size:20px}.spot p{margin:0;font-size:15px;color:var(--soft)}.spot.lock svg{opacity:.4}.spot.on{box-shadow:inset 0 2px var(--hot)}
+.spot s{opacity:.75}.spot em{font-style:normal;color:var(--good);font-weight:700}.need.no{color:#ffb09c}.need{margin-right:10px;white-space:nowrap}
+.ico{width:44px;height:44px;display:block}
+</style>
+<section id="spots"><div class="head"><h2 id="spotsTitle"></h2><div id="qty" class="tabs" role="group" aria-label="How many to make"></div></div>
+<div id="groups" class="tabs" style="margin-bottom:10px"></div><div id="list"></div></section>
+</div>
+
+<style>
+.box{background:var(--panel);border-radius:10px;padding:14px 16px}
+.slot{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.slot b,.tool b{display:block;font:700 19px/1.1 Grenze,Georgia,serif}.slot span,.tool span{font-size:15px;color:var(--soft)}
+#pack{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.it{background:var(--well);border-radius:8px;padding:8px 6px;text-align:center;font-size:14px;line-height:1.15}
+.it .ico{margin:0 auto 4px}.it b{display:block;font-size:17px}
+.tool{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.tool em{font-style:normal;color:var(--good);font-weight:700}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 21px/1 Grenze,Georgia,serif}
+.kit{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+dialog{background:var(--panel);color:var(--ink);border:0;border-radius:12px;padding:22px;width:min(440px,calc(100vw - 32px))}dialog::backdrop{background:#04141acc}
+dialog ul{padding-left:20px;margin:10px 0 18px}
+</style>
+<div class="col">
+<section class="box"><h2 style="margin-bottom:8px">Equipment</h2><div id="equip"></div></section>
+<section class="box"><h2 style="margin-bottom:10px">Inventory</h2><div id="tools"></div><div id="pack"></div><p id="empty" class="soft" style="margin:0">Nothing gathered yet. Chop a tree or mine a rock to fill this.</p></section>
+<details class="box" id="test"><summary>Testing tools</summary>
+<p class="soft" style="margin:0">Game speed</p><div class="kit" id="speed"></div>
+<p class="soft" style="margin:0">Pretend the tab was closed for</p><div class="kit" id="away"><button data-h="1">1 hour</button><button data-h="8">8 hours</button><button data-h="30">30 hours</button></div>
+<div class="kit"><button id="skip2">Skip to level 10</button><button id="reset">Erase save</button></div>
+<p class="soft" style="margin:0;font-size:15px">Saves stay in this browser only.</p></details>
+</div></main></div>
+<dialog id="dlg" aria-labelledby="dlgT"><h2 id="dlgT">While you were away</h2><div id="dlgB"></div><button class="hot" id="dlgOk">Keep playing</button></dialog>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+/* ============================================================================
+   UI LAYER: reads engine state, sends it commands. Holds no game rules.
+   ========================================================================== */
+const E = Engine, $ = id => document.getElementById(id), KEY = 'runestone-v3.save', OWN = 'runestone-v3.owner';
+const ME = Math.random().toString(36).slice(2), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const fmt = n => Math.floor(n).toLocaleString('en-US');
+const VERB = { Trees: 'Chop', Rocks: 'Mine', Bars: 'Smelt', Hatchets: 'Forge', Pickaxes: 'Forge', Hammers: 'Forge' };
+let S, last, carry = 0, speed = 1, paused = false, view = 'forestry', group = { forging: 'Bars' }, qty = null, lastRate = '';
+
+/* ---- Art: every sprite is a small function of tier colour ---- */
+const ART = {
+  log: c => `<path d="M8 27 30 10l8 10-22 17z" fill="#7a5238"/><path d="M8 27 30 10l3 4-22 17z" fill="#96694a"/><ellipse cx="12" cy="32" rx="5" ry="6.5" transform="rotate(-38 12 32)" fill="#e3c193"/><ellipse cx="12" cy="32" rx="2.3" ry="3.2" transform="rotate(-38 12 32)" fill="none" stroke="#a97c50"/><path d="M30 10q9-8 9 2-4 5-9-2" fill="${c}"/>`,
+  ore: c => `<path d="M6 33 11 17l12-8 13 6 4 16-9 7H13z" fill="#77878a"/><path d="M11 17l12-8 13 6-11 5z" fill="#a3b1b1"/><path d="M36 15l4 16-9 7-6-18z" fill="#56666a"/><path d="M13 23l6-2 2 6-6 3zM27 24l5-3 2 6-5 3zM18 33l5-2 2 4-5 1z" fill="${c}" stroke="#0004"/>`,
+  bar: c => `<path d="M4 31 12 18h24l5 13z" fill="${c}"/><path d="M12 18h24l-3 5H15z" fill="#fff" opacity=".45"/><path d="M4 31h37v5H4z" fill="${c}"/><path d="M4 31h37v5H4z" fill="#000" opacity=".35"/>`,
+  rare: c => `<path d="M22 6 35 18 22 39 9 18z" fill="${c}"/><path d="M22 6 35 18H22z" fill="#fff" opacity=".4"/><path d="M22 39V18H9z" fill="#000" opacity=".22"/>`,
+  hatchet: c => `<path d="M12 39 29 9l4 2-17 30z" fill="#8f623f"/><path d="M24 9q-11-3-15 8 8-1 12 5l10-11z" fill="${c}"/><path d="M9 17q8-1 12 5l1-2q-5-6-13-5z" fill="#fff" opacity=".6"/>`,
+  pickaxe: c => `<path d="M20 12h5l-1 29h-4z" fill="#8f623f"/><path d="M3 21Q12 6 22 7q11-1 19 14-10-8-19-8T3 21z" fill="${c}"/><path d="M3 21Q12 6 22 7v2Q12 9 3 21z" fill="#fff" opacity=".5"/>`,
+  hammer: c => `<path d="M20 18h5v23h-5z" fill="#8f623f"/><path d="M9 7h24l4 5v8H9z" fill="${c}"/><path d="M9 7h24l2 3H9z" fill="#fff" opacity=".5"/><path d="M9 17h28v3H9z" opacity=".3"/>`,
+};
+const artOf = it => ART[it.tool ? it.tool.slot : it.kind](it.color);
+const icon = id => `<svg class="ico" viewBox="0 0 44 44" aria-hidden="true">${artOf(E.ITEMS[id])}</svg>`;
+
+function treeArt(T) {
+  const c = T.leaf, shade = p => `<path d="${p}" fill="#000" opacity=".18"/>`, trunk = T.t === 6 ? '#59636a' : T.t === 10 ? '#3d3560' : '#7b5238';
+  const tr = `<path d="M372 262q14-40 10-120h38q-4 80 14 120z" fill="${trunk}"/><path d="M404 142h16q-4 80 14 120h-26q6-60-4-120z" opacity=".25"/>`;
+  if ([5, 6].includes(T.t)) return tr + [[200, 92], [146, 76], [94, 58], [50, 38]].map(([y, w]) => `<path d="M${400 - w} ${y}Q400 ${y + 16} ${400 + w} ${y}L400 ${y - 88}z" fill="${c}"/>` + shade(`M402 ${y + 8}Q${400 + w / 2} ${y + 8} ${400 + w} ${y}L400 ${y - 88}z`)).join('');
+  if (T.t === 3) return tr + `<path d="M300 220Q280 60 400 34 520 60 502 220q-10-60-22 6-10-70-24 4-12-76-26-6-12-70-28 4-10-74-26 0-12-66-26 4-16-60-30-12z" fill="${c}"/>` + shade('M404 34q112 26 98 186-10-60-22 6-10-70-24 4-12-76-26-6-2-100-26-190z');
+  if (T.t === 10) return tr + `<path d="M396 170 330 92l-34 6 30-18-12-36 26 34 56 60-4-96 14-30 8 34-2 88 50-70 4-36 16 30 34-6-28 22-64 100z" fill="${trunk}"/><g fill="${c}"><circle cx="312" cy="66" r="30"/><circle cx="402" cy="40" r="34"/><circle cx="488" cy="62" r="32"/></g>`;
+  return tr + `<g fill="${c}"><circle cx="336" cy="128" r="46"/><circle cx="400" cy="78" r="62"/><circle cx="466" cy="124" r="48"/><circle cx="402" cy="136" r="44"/></g><path d="M412 178a44 44 0 0 0 32-30 48 48 0 0 0 68-40 48 48 0 0 1-60 14 62 62 0 0 1-60 18 44 44 0 0 1 20 38z" opacity=".2"/><g fill="#fff" opacity=".22"><circle cx="376" cy="52" r="20"/><circle cx="322" cy="108" r="15"/></g>` + (T.t === 7 || T.t === 9 ? '<g fill="#fff4d6">' + [[350, 120], [410, 66], [440, 100], [380, 100], [470, 136], [420, 140]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('') + '</g>' : '');
+}
+const rockArt = c => `<path d="M306 264 322 176l50-56 78-8 58 50 18 102z" fill="#78898d"/><path d="M322 176l50-56 78-8-40 62z" fill="#a9b8b8"/><path d="M450 112l58 50 18 102h-90l-26-90z" fill="#55666b"/><g fill="${c}"><path d="M346 182l20-10 8 22-20 12zM388 208l24-8 6 22-22 10zM440 156l20-6 8 22-18 8zM464 214l20-8 10 22-22 8zM376 138l18-8 8 12-18 8zM330 226l16-8 8 18-16 8z"/></g><g fill="#fff" opacity=".35"><path d="M346 182l20-10 2 6-19 10zM388 208l24-8 1 6-23 8zM440 156l20-6 2 5-20 7z"/></g>`;
+const forgeArt = c => `<path d="M470 264V96l26-40h70l26 40v168z" fill="#4a3f4a"/><path d="M490 264v-74q40-46 80 0v74z" fill="#1c1218"/><path d="M500 264q-6-36 16-46-2 18 10 14 2-26 16-34 0 22 14 32 10 12 2 34z" fill="#ff7a3d"/><path d="M514 264q0-22 14-28 12 10 14 28z" fill="#ffd98a"/><path d="M330 208h118q-4 20-34 22v16l20 18h-84l20-18v-16q-34-2-40-22z" fill="#39474e"/><path d="M330 208h118l-2 7H332z" fill="#7d9097"/><path d="M356 198h60l5 10h-70z" fill="${c}"/><path d="M356 198h60l2 4h-64z" fill="#fff" opacity=".5"/>`;
+
+let sceneKey = '';
+function drawScene() {
+  const n = S.act ? E.NODES[S.act.node] : null, skill = n ? n.skill : view, T = E.TIERS[n ? n.tier - 1 : 0];
+  const slot = E.SKILLS[skill].toolSlot, tool = E.ITEMS[S.equip[slot]], key = [skill, n ? n.id : '-', tool.id].join();
+  if (key === sceneKey) return; sceneKey = key;
+  const out = n ? E.ITEMS[n.outputs[0][0]] : null;
+  const bg = { // three painted depth layers per place
+    forestry: `<path d="M0 0h640v300H0z" fill="url(#g1)"/><circle cx="150" cy="84" r="34" fill="#fff1cf"/><path d="M0 190q90-60 190-30t200-20 250 20v140H0z" fill="#7fb3a6"/><g fill="#3f8078">${[20, 66, 108, 560, 604, 512].map((x, i) => `<path d="M${x - 24} 236 ${x} ${116 + i % 3 * 22} ${x + 24} 236z"/>`).join('')}</g><path d="M0 232q150-26 330-8t310-6v82H0z" fill="#3c7a52"/><path d="M0 262q200-18 640 0v38H0z" fill="#2c5f45"/>`,
+    quarrying: `<path d="M0 0h640v300H0z" fill="url(#g2)"/><path d="M0 150 70 70l60 60 80-90 90 110 110-96 100 88 70-60 60 50v160H0z" fill="#b98d76"/><path d="M0 210 90 150l90 50 110-50 120 46 130-60 100 60v94H0z" fill="#946a5c"/><path d="M0 250q300-30 640-6v56H0z" fill="#704d48"/><path d="M0 272q300-16 640-4v32H0z" fill="#5a3c3b"/>`,
+    forging: `<path d="M0 0h640v300H0z" fill="#5b3436"/><g fill="#6f4242">${[0, 1, 2, 3, 4, 5].map(r => [0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i * 100 - (r % 2) * 50 + 4}" y="${r * 42 + 4}" width="92" height="34" rx="4"/>`).join('')).join('')}</g><path d="M0 250h640v50H0z" fill="#2f2026"/><g transform="translate(60 60)"><path d="M0 0h130v8H0z" fill="#2f2026"/><g transform="translate(4 6)">${['hatchet', 'pickaxe', 'hammer'].map((k, i) => `<g transform="translate(${i * 42} 0)">${ART[k](E.ITEMS[S.equip[k]].color)}</g>`).join('')}</g></g>`,
+  }[skill];
+  const work = skill === 'forestry' ? treeArt(T) : skill === 'quarrying' ? rockArt(out ? out.color : '#c98850') : forgeArt(out ? out.color : '#7d9097');
+  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#f6b99b"/><stop offset=".7" stop-color="#fbe3bd"/></linearGradient><linearGradient id="g2" x2="0" y2="1"><stop stop-color="#7cc0d0"/><stop offset=".8" stop-color="#f3e2c2"/></linearGradient></defs>${bg}
+  <ellipse cx="${skill === 'forging' ? 392 : 410}" cy="265" rx="120" ry="9" opacity=".25"/><g id="work">${work}</g>
+  <ellipse cx="246" cy="268" rx="44" ry="7" opacity=".28"/>
+  <path d="M230 216h15l-2 48h-19zM250 216h15l6 48h-18z" fill="#3a3550"/><path d="M220 258h24v9h-26zM252 258h24q4 4 2 9h-26z" fill="#4c2f26"/>
+  <path d="M222 168q24-14 46 0l4 56h-54z" fill="#b5413f"/><path d="M250 162q12 1 18 6l4 56h-18z" opacity=".2"/><path d="M218 210h54v9h-54z" fill="#4c2f26"/><path d="M241 210h9v9h-9z" fill="#f0c04a"/>
+  <circle cx="247" cy="142" r="21" fill="#e5ab83"/><path d="M225 144q-4-28 23-28 24 0 21 22-12 2-20-6-8 12-24 12z" fill="#5a3325"/><circle cx="259" cy="143" r="2.4" fill="#2a1a18"/><path d="M246 163q14 0 20-12 4 14-8 19-8 2-12-7z" fill="#5a3325"/>
+  <g id="arm"><g transform="translate(286 ${slot === 'hammer' ? 132 : 124}) rotate(${slot === 'hammer' ? 18 : 12}) scale(1.75 1.75) ${slot === 'hatchet' ? 'translate(44 0) scale(-1 1)' : ''}">${ART[slot](tool.color)}</g><path d="M252 176q4-9 14-4l54 18q6 10-4 14l-56-12z" fill="#983433"/><circle cx="318" cy="197" r="8.5" fill="#e5ab83"/></g>`;
+}
+
+/* ---- Lists rebuild only when their structure changes; counts update in place ---- */
+const memo = {};
+function put(id, html) {
+  if (memo[id] === html) return; memo[id] = html;
+  const f = document.activeElement, fid = f && f.dataset && $(id).contains(f) ? f.dataset.k : null;
+  $(id).innerHTML = html; if (fid) { const e = $(id).querySelector(`[data-k="${fid}"]`); if (e) e.focus({ preventScroll: true }); }
+}
+const text = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+
+function drawSkills() {
+  if (!$('skills').children.length) put('skills', Object.values(E.SKILLS).map(k => `<button data-k="${k.id}"><span class="top"><b>${k.name}</b><span class="num" id="lv-${k.id}"></span></span><span class="xp"><i id="xb-${k.id}"></i></span><small class="num" id="xt-${k.id}"></small></button>`).join(''));
+  for (const id in E.SKILLS) {
+    const lv = E.level(S, id), xp = S.xp[id] / 1000, a = E.XP_TABLE[lv], b = E.XP_TABLE[lv + 1];
+    text('lv-' + id, 'Level ' + lv); $('xb-' + id).style.width = (b ? (xp - a) / (b - a) * 100 : 100) + '%';
+    text('xt-' + id, b ? `${fmt(b - xp)} XP to ${lv + 1}` : fmt(xp) + ' XP');
+    $('skills').querySelector(`[data-k=${id}]`).setAttribute('aria-pressed', view === id);
+  }
+}
+function drawSpots() {
+  const all = Object.values(E.NODES).filter(n => n.skill === view), groups = [...new Set(all.map(n => n.group))], g = groups.length > 1 ? group[view] || groups[0] : groups[0];
+  text('spotsTitle', { forestry: 'Choose a tree', quarrying: 'Choose a rock', forging: 'Choose what to make' }[view]);
+  put('groups', groups.length > 1 ? groups.map(x => `<button data-k="g-${x}" data-g="${x}" aria-pressed="${x === g}">${x}</button>`).join('') : ''); $('groups').hidden = groups.length < 2;
+  $('qty').hidden = view !== 'forging'; put('qty', [[1, 'Make 1'], [10, 'Make 10'], [null, 'Make all']].map(([q, l]) => `<button data-k="q-${q}" data-q="${q}" aria-pressed="${q === qty}">${l}</button>`).join(''));
+  const lv = E.level(S, view), ns = all.filter(n => n.group === g);
+  put('list', ns.map(n => {
+    const open = E.canWork(S, n), need = E.actionsRequired(S, n), base = n.baseActionsRequired, on = S.act && S.act.node === n.id, can = E.hasInputs(S, n);
+    const acts = need < base ? `<s>${base}</s> <em>${need} actions</em>` : `${base} actions`;
+    return `<div class="spot ${open ? '' : 'lock'} ${on ? 'on' : ''}">${icon(n.outputs[0][0])}<div><h3>${n.name}</h3><p class="num">${acts}, ${need} s, ${n.xpPerCompletion + Math.round(need * n.xpPerAction * 10) / 10} XP each</p>${n.inputs.length ? `<p class="num">${n.inputs.map(([id, q]) => `<span class="need" data-need="${id}" data-q="${q}">${E.ITEMS[id].name} <b></b></span>`).join(' ')}</p>` : ''}</div>${on ? `<button disabled data-k="${n.id}">Working</button>` : open ? `<button class="${can ? 'hot' : ''}" data-k="${n.id}" data-go="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.group]}</button>` : `<span class="soft">Level ${n.levelReq}</span>`}</div>`;
+  }).join(''));
+  for (const e of document.querySelectorAll('[data-need]')) { const have = S.bank[e.dataset.need] || 0, q = +e.dataset.q, v = `${fmt(have)}/${q}`; if (e.lastChild.textContent !== v) { e.lastChild.textContent = v; e.classList.toggle('no', have < q); } }
+}
+// The node used to show what a tool does: the one being worked, else the starter node.
+const sampleNode = skill => S.act && E.NODES[S.act.node].skill === skill ? E.NODES[S.act.node] : Object.values(E.NODES).find(n => n.skill === skill);
+function drawGear() {
+  put('equip', Object.keys(E.SLOTS).map(sl => { const it = E.ITEMS[S.equip[sl]], n = sampleNode(it.tool.skill);
+    return `<div class="slot">${icon(it.id)}<div><b>${it.name}</b><span class="num">${n.name}: ${E.actionsRequired(S, n)} actions${it.tool.actionMult < 1000 ? ` (${(1000 - it.tool.actionMult) / 10}% fewer)` : ''}</span></div></div>`; }).join(''));
+  const ids = Object.keys(S.bank).filter(id => S.bank[id]), order = Object.keys(E.ITEMS), by = (a, b) => order.indexOf(a) - order.indexOf(b);
+  const tools = ids.filter(id => E.ITEMS[id].tool).sort(by), rest = ids.filter(id => !E.ITEMS[id].tool).sort(by);
+  put('tools', tools.map(id => { const it = E.ITEMS[id], n = sampleNode(it.tool.skill), a = E.actionsRequired(S, n), b = E.actionsRequired(S, n, id), ok = E.level(S, it.tool.skill) >= it.tool.levelReq;
+    return `<div class="tool">${icon(id)}<div><b>${it.name} × <span style="font:inherit;color:inherit" data-c="${id}"></span></b><span class="num">${n.name}: ${a} to ${b < a ? `<em>${b}</em>` : b} actions</span></div>${ok ? `<button data-k="e-${id}" data-eq="${id}" class="${b < a ? 'hot' : ''}">Equip</button>` : `<span>${E.SKILLS[it.tool.skill].name} ${it.tool.levelReq}</span>`}</div>`; }).join(''));
+  $('tools').style.marginBottom = tools.length ? '10px' : 0;
+  put('pack', rest.map(id => `<div class="it">${icon(id)}<b class="num" data-c="${id}"></b>${E.ITEMS[id].name}</div>`).join(''));
+  for (const e of document.querySelectorAll('[data-c]')) { const v = fmt(S.bank[e.dataset.c] || 0); if (e.textContent !== v) e.textContent = v; }
+  $('empty').hidden = ids.length > 0;
+}
+function drawAll() { drawSkills(); drawSpots(); drawGear(); drawScene(); drawTask(); $('skip').hidden = Object.values(S.xp).some(x => x >= E.XP_TABLE[10] * 1000); }
+function drawTask() {
+  const n = S.act && E.NODES[S.act.node]; $('stop').hidden = !n;
+  if (!n) { text('task', 'Resting'); text('count', ''); text('rate', 'Pick something below to start.'); $('pips').style.background = ''; $('fill').style.transform = 'scaleX(0)'; lastRate = ''; return; }
+  const need = E.actionsRequired(S, n), rate = E.ratePerTick(S) / 1000, key = need + n.id;
+  text('task', n.name); if (key !== lastRate) { lastRate = key;
+    $('pips').style.background = `repeating-linear-gradient(90deg,transparent 0 calc(100%/${need} - 2px),#06171c calc(100%/${need} - 2px) calc(100%/${need}))`; $('bar').setAttribute('aria-valuemax', need); }
+  const perHour = 3600 * rate / need;
+  text('rate', `${rate} action per second, ${fmt(perHour)} items per hour, ${fmt(perHour * n.xpPerCompletion + 3600 * rate * n.xpPerAction)} XP per hour${S.act.left ? `, ${S.act.left} left` : ''}`);
+}
+function drawBar() {                       // every frame: glide between ticks
+  if (!S.act) return; const need = E.actionsRequired(S, E.NODES[S.act.node]), p = S.act.p / 1000, glide = calm.matches || paused ? 0 : carry / E.TICK_MS * E.ratePerTick(S) / 1000;
+  $('fill').style.transform = `scaleX(${Math.min(1, (p + glide) / need)})`;
+  const done = Math.min(need, Math.floor(p)), v = `${done} / ${need} actions`; if ($('count').textContent !== v) { text('count', v); $('bar').setAttribute('aria-valuenow', done); }
+}
+let sayT; function say(m) { text('say', m); clearTimeout(sayT); sayT = setTimeout(() => text('say', ''), 7000); }
+function hit() { if (calm.matches) return; for (const id of ['arm', 'work']) { const e = $(id); if (e) { e.classList.remove('hit'); void e.getBoundingClientRect(); e.classList.add('hit'); } } }
+
+/* ---- Persistence ---- */
+const pack = () => ({ ...S, lastSeen: last - Math.round(carry) });
+function save() { if (paused) return; try { localStorage.setItem(KEY, JSON.stringify(pack())); } catch { /* private mode: play on without saves */ } }
+function read() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+
+/* ---- Clock: one pump for live play, throttled tabs and sleep ---- */
+function react(r) {
+  for (const l of r.levels) { const n = Object.values(E.NODES).filter(n => n.skill === l.skill && n.levelReq > l.from && n.levelReq <= l.to); say(`${E.SKILLS[l.skill].name} level ${l.to}.${n.length ? ` Unlocked: ${n.slice(0, 4).map(x => x.name).join(', ')}.` : ''}`); }
+  if (!r.levels.length && r.rares.length) say(`Rare find: ${E.ITEMS[r.rares[0]].name}.`);
+  if (r.stopped === 'materials') say('Out of materials. Pick another task.');
+  if (r.stopped === 'done') say(`Finished making ${Object.keys(r.gained).map(id => E.ITEMS[id].name).join(', ')}.`);
+}
+function catchUp(gapMs) {
+  const o = E.offlineTicks(0, gapMs), was = S.act && E.NODES[S.act.node].name; carry = o.carryMs;
+  if (!was || !o.ticks) return;
+  const r = E.advance(S, o.ticks), h = Math.floor(gapMs / 3600000), m = Math.floor(gapMs / 60000) % 60, li = (o, f) => Object.entries(o).map(f).join('');
+  if (gapMs < 60000) { react(r); return; }
+  $('dlgB').innerHTML = `<p style="margin:10px 0">${was} for ${h ? h + ' h ' : ''}${m} min${o.capped ? '. Only the first 24 hours count' : ''}${r.stopped === 'materials' ? `. You ran out of materials after ${fmt(r.ticks / 60)} min` : ''}.</p><ul class="num">${li(r.xp, ([k, v]) => `<li>${fmt(v / 1000)} ${E.SKILLS[k].name} XP</li>`)}${r.levels.length ? `<li>Level ${r.levels[0].from} to ${r.levels[r.levels.length - 1].to}</li>` : ''}${li(r.gained, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} gained</li>`)}${li(r.spent, ([k, v]) => `<li>${E.ITEMS[k].name}: ${fmt(v)} used</li>`)}</ul>`;
+  if (!$('dlg').open) $('dlg').showModal();
+}
+function pump() {
+  if (paused) return; const now = Date.now(), dt = Math.max(0, now - last); last = now;
+  if (dt > 120000) { catchUp(dt + carry); save(); drawAll(); return; }
+  carry += dt * speed; const t = Math.floor(carry / E.TICK_MS);
+  if (t) { carry -= t * E.TICK_MS; if (S.act) { const r = E.advance(S, t); react(r); drawAll(); if (r.ticks) hit(); } }
+}
+function frame() { pump(); drawBar(); requestAnimationFrame(frame); }
+
+/* ---- Input ---- */
+const on = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { f(b); drawAll(); drawBar(); save(); } });
+on('skills', b => view = b.dataset.k); on('groups', b => group[view] = b.dataset.g); on('qty', b => qty = b.dataset.q === 'null' ? null : +b.dataset.q);
+on('list', b => { const err = E.start(S, b.dataset.go, view === 'forging' ? qty : null); if (err) say(err); else { carry = 0; text('say', ''); } });
+on('stop', () => E.stop(S));
+on('tools', b => { const it = E.ITEMS[b.dataset.eq], n = sampleNode(it.tool.skill), a = E.actionsRequired(S, n), err = E.equip(S, it.id);
+  if (err) return say(err); say(`${it.name} equipped. ${n.name}: ${a} to ${E.actionsRequired(S, n)} actions.`); $('bar').classList.remove('flash'); void $('bar').offsetWidth; $('bar').classList.add('flash'); });
+const skipTo10 = () => { for (const k in S.xp) S.xp[k] = Math.max(S.xp[k], E.XP_TABLE[10] * 1000);
+  for (const [id, q] of [['iron_bar', 3], ['iron_ore', 6], ['oak_log', 4]]) S.bank[id] = Math.max(S.bank[id] || 0, q);
+  view = 'forging'; group.forging = 'Hatchets'; qty = 1; say('Level 10 reached, with iron bars and oak logs added. Forge the Iron hatchet, then equip it.'); };
+on('skipBtn', skipTo10); on('skip2', skipTo10);
+on('speed', b => speed = +b.dataset.s); on('away', b => catchUp(+b.dataset.h * 3600000));
+$('speed').addEventListener('click', drawSpeed); function drawSpeed() { put('speed', [1, 10, 100].map(x => `<button data-k="s${x}" data-s="${x}" aria-pressed="${x === speed}" class="${x === speed ? 'hot' : ''}">${x}×</button>`).join('')); }
+let armed = 0; on('reset', b => { if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = 'Press again to erase'; setTimeout(() => b.textContent = 'Erase save', 4000); return; }
+  armed = 0; b.textContent = 'Erase save'; S = E.newState(Math.random() * 2 ** 32); view = 'forestry'; qty = null; carry = 0; E.start(S, 'tree_ash'); });
+$('dlgOk').addEventListener('click', () => $('dlg').close());
+
+/* ---- One active tab at a time, so two tabs cannot overwrite each other ---- */
+const claim = () => { try { localStorage.setItem(OWN, ME); } catch {} };
+addEventListener('storage', e => { if (e.key === OWN && e.newValue && e.newValue !== ME) { paused = true; $('paused').hidden = false; } });
+$('takeover').addEventListener('click', () => { claim(); paused = false; $('paused').hidden = true; boot(null); });
+
+function boot(hot) {
+  const raw = (hot && hot.save) || read(), now = Date.now(); last = now; carry = 0; S = E.load(raw, Math.random() * 2 ** 32);
+  if (!raw) E.start(S, 'tree_ash');
+  else { if (S.act) view = E.NODES[S.act.node].skill; if (Number.isFinite(raw.lastSeen)) catchUp(Math.max(0, now - raw.lastSeen)); }
+  drawSpeed(); drawAll(); drawBar(); save();
+}
+const go = d => { claim(); boot(d); requestAnimationFrame(frame); setInterval(pump, 1000); setInterval(save, 10000); };
+for (const ev of ['pagehide', 'visibilitychange']) addEventListener(ev, () => { if (S) { pump(); save(); } });
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ save: pack() }));
+if (hot && hot.ready) hot.ready(go); else go((hot && hot.data) || {});
+}
+</script>
+</body></html>
