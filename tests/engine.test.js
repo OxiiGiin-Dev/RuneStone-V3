@@ -1,5 +1,5 @@
 // Run: npm test
-const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json') });
+const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json') });
 const clone = o => JSON.parse(JSON.stringify(o));
 const ok = (name, fn) => { fn(); console.log('ok  ' + name); };
 
@@ -8,8 +8,24 @@ ok('XP curve: 92 is half of 99, runs to 120', () => {
   assert(Math.abs(E.XP_TABLE[92] / E.XP_TABLE[99] - 0.5) < 0.001);
   for (let l = 1; l <= 120; l++) { assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000), l); if (l > 1) assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000 - 1), l - 1); }
 });
-ok('roster has 29 skills and 3 live ones', () => {
-  assert.equal(Object.keys(E.ROSTER).length, 29); assert.deepEqual(Object.keys(E.SKILLS), ['forestry', 'quarrying', 'forging']);
+ok('roster has 29 skills and all six gathering skills are live', () => {
+  assert.equal(Object.keys(E.ROSTER).length, 29);
+  assert.deepEqual(Object.values(E.SKILLS).filter(s => s.pillar === 'gathering').map(s => s.id), ['forestry', 'quarrying', 'angling', 'farming', 'beastcraft', 'leyweaving']);
+});
+ok('new gathering lines unlock, produce resources, and survive save loading', () => {
+  const s = E.newState(8);
+  for (const skill of ['angling', 'farming', 'beastcraft', 'leyweaving']) {
+    const nodes = Object.values(E.NODES).filter(n => n.skill === skill);
+    assert.equal(nodes.length, 10);
+    assert.equal(nodes[0].levelReq, 1);
+    assert.equal(E.start(s, nodes[0].id), null);
+    E.advance(s, nodes[0].baseActionsRequired);
+    assert.equal(s.bank[nodes[0].outputs[0][0]], 1);
+    assert(E.start(s, nodes[1].id));
+  }
+  const loaded = E.load(clone(s), 99);
+  assert.deepEqual(loaded.xp, s.xp);
+  assert.deepEqual(loaded.bank, s.bank);
 });
 ok('every input is obtainable and gated no higher than its recipe', () => {
   for (const n of Object.values(E.NODES)) for (const [id] of [...n.inputs, ...n.outputs]) {

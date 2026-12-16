@@ -1,0 +1,18 @@
+{
+  "angling": {
+    "group": "Fishing spots", "kind": "fish", "node": "{name} shoal", "item": "Raw {name}", "rare": {"id": "tide_pearl", "name": "Tide pearl", "color": "#8dd9ed"},
+    "names": ["Minnow", "Trout", "Salmon", "Pike", "Lobster", "Swordfish", "Shark", "Manta ray", "Moonfin", "Abyssal eel"]
+  },
+  "farming": {
+    "group": "Herb patches", "kind": "herb", "node": "{name} patch", "item": "{name}", "rare": {"id": "ancient_seed", "name": "Ancient seed", "color": "#a9ce78"},
+    "names": ["Meadowleaf", "Marshroot", "Sunbloom", "Moonmint", "Thornsage", "Ironbark herb", "Spiritbloom", "Wyrmroot", "Starflower", "Abyssal orchid"]
+  },
+  "beastcraft": {
+    "group": "Trails", "kind": "hide", "node": "{name} trail", "item": "{name} hide", "rare": {"id": "beast_fang", "name": "Beast fang", "color": "#d9a566"},
+    "names": ["Hare", "Fox", "Boar", "Stag", "Dire wolf", "Basilisk", "Griffin", "Wyrm", "Starhorn", "Abyssal prowler"]
+  },
+  "leyweaving": {
+    "group": "Wisps", "kind": "essence", "node": "{name} wisp", "item": "{name} essence", "rare": {"id": "ley_crystal", "name": "Ley crystal", "color": "#86dded"},
+    "names": ["Faint", "Glimmering", "Flowing", "Luminous", "Verdant", "Cobalt", "Runic", "Aetheric", "Solar", "Abyssal"]
+  }
+}
