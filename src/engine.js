@@ -96,6 +96,34 @@ const createEngine = content => {
     });
   }
 
+  // Each tier opens a destination, then a specialty resource and a richer site.
+  // Original node and item ids stay intact for existing saves.
+  const gatheringSkills = Object.values(SKILLS).filter(k => k.pillar === 'gathering').map(k => k.id);
+  for (const skill of gatheringSkills) {
+    for (const [index, T] of TIERS.entries()) {
+      const region = content.locations.regions[Math.floor(index / 2)];
+      const place = content.locations.places[skill][index];
+      const original = Object.values(NODES).find(n => n.skill === skill && n.tier === T.t);
+      const siblings = Object.values(NODES).filter(n => n.skill === skill && n.tier === T.t);
+      for (const n of siblings) { n.group = region; n.place = place; }
+      const next = TIERS[index + 1]?.lv || MAX_LEVEL;
+      const gap = next - T.lv;
+      const specialName = content.locations.resources[skill][index];
+      const specialId = `${skill}_${slug(specialName)}`;
+      const baseItem = ITEMS[original.outputs[0][0]];
+      const kind = skill === 'farming' ? 'seed' : skill === 'leyweaving' ? 'memory' : 'material';
+      addItem({ id: specialId, name: specialName, kind, tier: T.t, color: baseItem.color });
+      addNode({ id: `${original.id}_special`, skill, group: region, place, name: specialName,
+        tier: T.t, levelReq: T.lv + Math.max(2, Math.floor(gap / 3)),
+        baseActionsRequired: Math.ceil(T.base * 1.25), xph: Math.round(T.xph * 1.12),
+        outputs: [[specialId, 1]], rareDrops: original.rareDrops });
+      addNode({ id: `${original.id}_rich`, skill, group: region, place, name: `Rich ${original.name}`,
+        tier: T.t, levelReq: T.lv + Math.max(4, Math.floor(gap * 2 / 3)),
+        baseActionsRequired: Math.ceil(T.base * 1.5), xph: Math.round(T.xph * 0.85),
+        outputs: [[original.outputs[0][0], 2]], rareDrops: original.rareDrops });
+    }
+  }
+
   /* ---- XP curve: level 92 is half of level 99, table runs to 120 ---- */
   const XP_TABLE = (() => {
     const out = [0, 0]; let pts = 0;

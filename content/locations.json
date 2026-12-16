@@ -1,0 +1,19 @@
+{
+  "regions": ["Lowlands", "Riverlands", "Highlands", "Wilderlands", "Outer Realm"],
+  "places": {
+    "forestry": ["Hearthwood Grove", "Silverbrook Woods", "Reedmere Willows", "Redleaf Vale", "Thornwatch Yews", "Ironridge Forest", "Spiritfen Thicket", "Wyrmreach Canopy", "Starfall Glade", "Worldroot Hollow"],
+    "quarrying": ["Copper Hollow", "Silverbrook Mine", "Reedmere Coalworks", "Redleaf Quarry", "Thornwatch Cavern", "Ironridge Deep", "Spiritfen Vein", "Wyrmreach Crags", "Starfall Pit", "Abyssal Excavation"],
+    "angling": ["Hearthwood Stream", "Silverbrook Pool", "Reedmere River", "Redleaf Lake", "Thornwatch Coast", "Ironridge Fjord", "Spiritfen Waters", "Wyrmreach Bay", "Starfall Shoals", "Abyssal Trench"],
+    "farming": ["Hearthwood Fields", "Silverbrook Garden", "Reedmere Allotment", "Redleaf Orchard", "Thornwatch Herb Beds", "Ironridge Terrace", "Spiritfen Nursery", "Wyrmreach Greenhouse", "Starfall Conservatory", "Abyssal Hothouse"],
+    "beastcraft": ["Hearthwood Burrows", "Silverbrook Dens", "Reedmere Boarwood", "Redleaf Hunting Ground", "Thornwatch Packlands", "Ironridge Lair", "Spiritfen Rookery", "Wyrmreach Roost", "Starfall Range", "Abyssal Prowl"],
+    "leyweaving": ["Hearthwood Rift", "Silverbrook Confluence", "Reedmere Spring", "Redleaf Leyline", "Thornwatch Nexus", "Ironridge Current", "Spiritfen Rift", "Wyrmreach Well", "Starfall Font", "Abyssal Conduit"]
+  },
+  "resources": {
+    "forestry": ["Ash bark", "Oak acorns", "Willow bark", "Maple sap", "Yew resin", "Ironwood heartwood", "Spiritwood leaves", "Wyrmwood bark", "Starwood sap", "Worldroot fibers"],
+    "quarrying": ["Copper fragments", "Iron fragments", "Coal dust", "Mithryl crystals", "Adamantite shards", "Cobalt crystals", "Runic fragments", "Aetherium shards", "Sunforged crystals", "Abyssal fragments"],
+    "angling": ["River shrimp", "Silver dace", "Reed eel", "Redfin", "Spiny crab", "Blue marlin", "Spirit koi", "Wyrmfin", "Starfish", "Void ray"],
+    "farming": ["Meadowleaf seed", "Marshroot seed", "Sunbloom seed", "Moonmint seed", "Thornsage seed", "Ironbark seed", "Spiritbloom seed", "Wyrmroot seed", "Starflower seed", "Abyssal orchid seed"],
+    "beastcraft": ["Hare fur", "Fox pelt", "Boar tusk", "Stag antler", "Dire wolf fang", "Basilisk scale", "Griffin feather", "Wyrm scale", "Starhorn antler", "Prowler claw"],
+    "leyweaving": ["Faint memory", "Glimmering memory", "Flowing memory", "Luminous memory", "Verdant memory", "Cobalt memory", "Runic memory", "Aetheric memory", "Solar memory", "Abyssal memory"]
+  }
+}
