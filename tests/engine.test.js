@@ -1,5 +1,5 @@
 // Run: npm test
-const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json'), locations: require('../content/locations.json'), forestry: require('../content/forestry.json') });
+const assert = require('assert'), E = require('../src/engine.js')({ tiers: require('../content/tiers.json'), skills: require('../content/skills.json'), gathering: require('../content/gathering.json'), locations: require('../content/locations.json'), forestry: require('../content/forestry.json'), methods: require('../content/methods.json'), talents: require('../content/talents.json') });
 const clone = o => JSON.parse(JSON.stringify(o));
 const ok = (name, fn) => { fn(); console.log('ok  ' + name); };
 
@@ -8,9 +8,48 @@ ok('XP curve: 92 is half of 99, runs to 120', () => {
   assert(Math.abs(E.XP_TABLE[92] / E.XP_TABLE[99] - 0.5) < 0.001);
   for (let l = 1; l <= 120; l++) { assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000), l); if (l > 1) assert.equal(E.levelForXp(E.XP_TABLE[l] * 1000 - 1), l - 1); }
 });
-ok('roster has 29 skills and all six gathering skills are live', () => {
+ok('all 29 skills have playable methods, rewards, perks and abilities', () => {
   assert.equal(Object.keys(E.ROSTER).length, 29);
+  assert.equal(Object.keys(E.SKILLS).length, 29);
+  assert.equal(Object.keys(E.TALENTS).length, 29);
   assert.deepEqual(Object.values(E.SKILLS).filter(s => s.pillar === 'gathering').map(s => s.id), ['forestry', 'quarrying', 'angling', 'farming', 'beastcraft', 'leyweaving']);
+  for (const id in E.SKILLS) {
+    const methods = Object.values(E.NODES).filter(n => n.skill === id);
+    assert(methods.length >= 5, id);
+    assert(methods.some(n => n.levelReq === 1), id);
+    assert(methods.every(n => E.ITEMS[n.outputs[0][0]]), id);
+    assert(E.TALENTS[id].perk && E.TALENTS[id].ability, id);
+  }
+});
+ok('new skill recipes draw from gathering and yield items', () => {
+  for (const id of Object.keys(E.SKILLS).filter(id => !['forestry', 'quarrying', 'angling', 'farming', 'beastcraft', 'leyweaving', 'forging'].includes(id))) {
+    const n = Object.values(E.NODES).find(n => n.skill === id);
+    const s = E.newState(13);
+    for (const [item, q] of n.inputs) s.bank[item] = q;
+    assert.equal(E.start(s, n.id, 1), null, id);
+    const r = E.advance(s, n.baseActionsRequired);
+    assert.equal(r.completions, 1, id);
+    assert.equal(s.bank[n.outputs[0][0]], 1, id);
+    assert(s.xp[id] > 0, id);
+    assert.equal(s.act, null);
+  }
+});
+ok('talents unlock at level gates and abilities survive saves and offline splits', () => {
+  for (const [skill, t] of Object.entries(E.TALENTS)) {
+    const n = Object.values(E.NODES).find(n => n.skill === skill && n.levelReq === 1);
+    const a = E.newState(19);
+    for (const [item] of n.inputs) a.bank[item] = 40;
+    assert.equal(E.start(a, n.id), null);
+    assert(E.useAbility(a, skill));
+    a.xp[skill] = E.XP_TABLE[t.abilityLevel] * 1000;
+    assert.equal(E.useAbility(a, skill), null, skill);
+    assert.equal(E.abilityState(a, skill).charges, 3);
+    const b = E.load(clone(a), 1);
+    E.advance(a, n.baseActionsRequired * 20);
+    for (let i = 0; i < 20; i++) E.advance(b, n.baseActionsRequired);
+    assert.deepEqual(a, b, skill);
+    assert.equal(E.abilityState(a, skill).cooldown, 0, skill);
+  }
 });
 ok('new gathering lines unlock, produce resources, and survive save loading', () => {
   const s = E.newState(8);

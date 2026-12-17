@@ -352,3 +352,12 @@ button.ban:hover { border-color: var(--cyan); }
 .belt-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); } .belt-row .tile { width: 46px; flex: none; } .belt-row b, .belt-row small { display: block; } .belt-row small { color: var(--muted); }
 #search { background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Skill rewards sit beside the running task, with their state visible at a glance. */
+.talents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 14px}
+.talents>div{border:1px solid #2e3541;border-radius:10px;background:#191e26;padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.talents small{font-size:10px;letter-spacing:.12em;color:#9da8ba}
+.talents b{color:#e5e8ed}
+.talents span{font-size:12px;color:#aeb7c5;line-height:1.4}
+.talents em{font-size:11px;color:#cbb450;font-style:normal;margin-top:auto}
+.talents .btn{margin-top:auto;min-height:30px;font-size:11px}
+@media(max-width:600px){.talents{grid-template-columns:1fr}}

@@ -19,7 +19,7 @@ const createEngine = content => {
   // base = actions for this tier's gathering node. xph = target XP/hour on-tier.
   const TIERS = content.tiers.map(t => ({ ...t }));   // content/tiers.json
 
-  // Only live skills exist for the simulation; planned ones stay in ROSTER.
+  // Roster ids are permanent save keys.
   const ROSTER = content.skills;                      // content/skills.json
   const SKILLS = Object.fromEntries(Object.entries(ROSTER).filter(([, k]) => k.status === 'live'));
   const SLOTS = Object.fromEntries(Object.values(SKILLS).filter(k => k.toolSlot).map(k => [k.toolSlot, k.id]));
@@ -142,6 +142,39 @@ const createEngine = content => {
       rareDrops: [{ item: 'bird_nest', oneIn: 256 }, ...(stand.tier <= 2 ? [{ item: 'amber_resin', oneIn: 128 }] : [])] });
   }
 
+  // A first set of original methods for every remaining skill. Source items
+  // are looked up by tier so artisan recipes stay tied to gathering progress.
+  const phaseTiers = [0, 2, 5, 8, 9];
+  const sourceItem = (source, index) => {
+    const T = TIERS[index];
+    if (source === 'bar' || source === 'log') return T[source];
+    const line = { fish: 'angling', herb: 'farming', essence: 'leyweaving' }[source];
+    return `${line}_${slug(content.gathering[line].names[index])}_${source}`;
+  };
+  for (const [skill, line] of Object.entries(content.methods)) {
+    line.methods.forEach(([, itemName], phase) => {
+      const T = TIERS[phaseTiers[phase]];
+      addItem({ id: `${skill}_${slug(itemName)}`, name: itemName, kind: line.kind, tier: T.t,
+        color: T.color });
+    });
+  }
+  for (const [skill, line] of Object.entries(content.methods)) {
+    line.methods.forEach(([name, itemName, place], phase) => {
+      const index = phaseTiers[phase], T = TIERS[index];
+      addNode({ id: `${skill}_${slug(name)}`, skill, group: line.group, name, place,
+        tier: T.t, levelReq: T.lv, baseActionsRequired: Math.max(3, Math.round(T.base * 0.8)),
+        xph: Math.round(T.xph * 1.15), inputs: (line.inputs || []).map(source => [sourceItem(source, index), 1]),
+        outputs: [[`${skill}_${slug(itemName)}`, 1]] });
+    });
+  }
+
+  const TALENTS = Object.fromEntries(Object.entries(content.talents).map(([skill, [perk, ability]]) => {
+    const pillar = SKILLS[skill].pillar;
+    return [skill, { perk, ability, perkLevel: 20, abilityLevel: 30,
+      perkEffect: pillar === 'gathering' || pillar === 'hybrid' ? 'yield' : 'insight',
+      abilityEffect: pillar === 'gathering' || pillar === 'hybrid' ? 'yield' : pillar === 'artisan' ? 'conserve' : 'insight' }];
+  }));
+
   /* ---- XP curve: level 92 is half of level 99, table runs to 120 ---- */
   const XP_TABLE = (() => {
     const out = [0, 0]; let pts = 0;
@@ -160,6 +193,7 @@ const createEngine = content => {
       v: SAVE_VERSION, seed: seed >>> 0, rolls: 0,
       xp: Object.fromEntries(Object.keys(SKILLS).map(id => [id, 0])),
       bank: {},
+      abilities: {},   // skill -> { charges, cooldown }; both count completed tasks
       equip: { hatchet: 'bronze_hatchet', pickaxe: 'bronze_pickaxe', hammer: 'bronze_hammer' },
       haste: 0,          // permille of extra actions per tick (potions, familiars, perks later)
       act: null,         // { node, p: milli-actions banked, left: completions left or null }
@@ -178,6 +212,17 @@ const createEngine = content => {
   const ratePerTick = s => 1000 + s.haste;     // milli-actions per tick
   const hasInputs = (s, n) => n.inputs.every(([id, q]) => (s.bank[id] || 0) >= q);
   const canWork = (s, n) => level(s, n.skill) >= n.levelReq;
+  const abilityState = (s, skill) => s.abilities[skill] || { charges: 0, cooldown: 0 };
+  function useAbility(s, skill) {
+    const talent = TALENTS[skill];
+    if (!talent) return 'That ability does not exist.';
+    if (level(s, skill) < talent.abilityLevel) return `Needs ${SKILLS[skill].name} level ${talent.abilityLevel}.`;
+    if (!s.act || NODES[s.act.node].skill !== skill) return `Start a ${SKILLS[skill].name} task first.`;
+    const state = abilityState(s, skill);
+    if (state.charges || state.cooldown) return 'That ability is still active or recharging.';
+    s.abilities[skill] = { charges: 3, cooldown: 0 };
+    return null;
+  }
 
   // Counter-based RNG: roll k depends only on (seed, k), never on when it ran.
   // Closing the tab therefore cannot change or re-roll a drop.
@@ -222,14 +267,24 @@ const createEngine = content => {
         }
       }
       s.act.p -= need;                         // overflow carries into the next one
-      for (const [id, q] of n.inputs) {
+      const talent = TALENTS[n.skill], ability = abilityState(s, n.skill), empowered = ability.charges > 0;
+      for (const [id, q] of empowered && talent.abilityEffect === 'conserve' ? [] : n.inputs) {
         s.bank[id] -= q; if (!s.bank[id]) delete s.bank[id];
         r.spent[id] = (r.spent[id] || 0) + q;
       }
       for (const [id, q] of n.outputs) give(s, r, id, q);
+      if (level(s, n.skill) >= talent.perkLevel && talent.perkEffect === 'yield' && roll(s.seed, s.rolls++) < 0.05) give(s, r, n.outputs[0][0], 1);
+      if (empowered && talent.abilityEffect === 'yield') give(s, r, n.outputs[0][0], 1);
       for (const d of n.bonusDrops || []) if (roll(s.seed, s.rolls++) < 1 / d.oneIn) give(s, r, d.item, 1);
       for (const d of n.rareDrops) if (roll(s.seed, s.rolls++) < 1 / d.oneIn) { give(s, r, d.item, 1); r.rares.push(d.item); }
-      grantXp(s, r, n.skill, Math.round(n.xpPerCompletion * 1000));
+      let completionXp = Math.round(n.xpPerCompletion * 1000);
+      if (level(s, n.skill) >= talent.perkLevel && talent.perkEffect === 'insight') completionXp = Math.round(completionXp * 1.05);
+      if (empowered && talent.abilityEffect === 'insight') completionXp = Math.round(completionXp * 1.25);
+      grantXp(s, r, n.skill, completionXp);
+      if (empowered) {
+        ability.charges--;
+        if (!ability.charges) ability.cooldown = 10;
+      } else if (ability.cooldown) ability.cooldown--;
       r.completions++;
       if (s.act.left !== null && --s.act.left <= 0) { r.stopped = 'done'; s.act = null; }
     }
@@ -271,6 +326,13 @@ const createEngine = content => {
     const int = (x, max = Number.MAX_SAFE_INTEGER) => Number.isFinite(x) && x > 0 ? Math.min(max, Math.floor(x)) : 0;
     s.seed = raw.seed >>> 0; s.rolls = int(raw.rolls); s.haste = int(raw.haste, 10000);
     for (const k in s.xp) s.xp[k] = int(raw.xp && raw.xp[k], MAX_XP);
+    for (const k in TALENTS) {
+      const a = raw.abilities && raw.abilities[k];
+      if (a && typeof a === 'object') {
+        const charges = int(a.charges, 3), cooldown = charges ? 0 : int(a.cooldown, 10);
+        if (charges || cooldown) s.abilities[k] = { charges, cooldown };
+      }
+    }
     for (const id in raw.bank || {}) if (Object.hasOwn(ITEMS, id) && int(raw.bank[id])) s.bank[id] = int(raw.bank[id]);
     for (const slot in SLOTS) { const id = raw.equip && raw.equip[slot]; if (Object.hasOwn(ITEMS, id) && ITEMS[id].tool && ITEMS[id].tool.slot === slot) s.equip[slot] = id; }
     const a = raw.act;
@@ -283,7 +345,7 @@ const createEngine = content => {
     return s;
   }
 
-  return { TICK_MS, MAX_LEVEL, OFFLINE_CAP_TICKS, TIERS, ROSTER, SKILLS, SLOTS, ITEMS, NODES, XP_TABLE, levelForXp, level, newState, load,
-    actionsRequired, ratePerTick, perfectChance, hasInputs, canWork, advance, newReport, start, stop, equip, offlineTicks };
+  return { TICK_MS, MAX_LEVEL, OFFLINE_CAP_TICKS, TIERS, ROSTER, SKILLS, SLOTS, ITEMS, NODES, TALENTS, XP_TABLE, levelForXp, level, newState, load,
+    actionsRequired, ratePerTick, perfectChance, hasInputs, canWork, abilityState, useAbility, advance, newReport, start, stop, equip, offlineTicks };
 };
 if (typeof module !== 'undefined') module.exports = createEngine;

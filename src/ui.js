@@ -15,7 +15,7 @@ const LOOK = {
   farming: ['leaf', '#8FD694', 'Harvest herbs from patches throughout the realm.'], beastcraft: ['paw', '#D9A566', 'Follow creature trails and collect hides.'], leyweaving: ['wisp', '#56CFE1', 'Draw essence from wisps along the ley lines.'],
   forging: ['hammer', '#C7D0D9', 'Smelt ore into bars, then hammer them into tools that speed up every other skill.'],
   artificing: ['gem', '#E9967A'], bowcraft: ['bow', '#D9A566'],
-  provisioning: ['pot', '#E07A5F', 'Cook your catch over a log fire. Five fish a batch, and fewer burn as you level.'],
+  provisioning: ['pot', '#E07A5F', 'Turn regional catches into meals for the road.'],
   apothecary: ['flask', '#6FCF97'], runecrafting: ['rune', '#9D8DF1'], homesteading: ['landmark', '#C9A27C'], aethertech: ['cog', '#F4D35E'],
   wayfaring: ['chevrons', '#8FD694'], shadowcraft: ['hood', '#939BAB'], bounty: ['target', '#B48EAD'], delving: ['lurker', '#B08968'],
   vanguard: ['sword', '#E5484D'], might: ['chevrons', '#F2994A'], bulwark: ['shield', '#5B8DEF'], vitality: ['heart', '#EB5757'], marksmanship: ['target', '#6FCF97'],
@@ -24,14 +24,28 @@ const LOOK = {
 };
 const PILLARS = { gathering: 'Gathering', artisan: 'Artisan', support: 'Support', combat: 'Combat', hybrid: 'Hybrid' };
 const TOOL_ICON = { hatchet: 'axe', pickaxe: 'pickaxe', hammer: 'hammer', rod: 'rod', skillet: 'pot' };
-const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], herb: ['leaf', 'materials'], hide: ['paw', 'materials'], essence: ['wisp', 'materials'], material: ['gem', 'materials'], seed: ['leaf', 'materials'], memory: ['wisp', 'materials'], food: ['cooked', 'supplies'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
+const KIND = { log: ['log', 'materials'], ore: ['ore', 'materials'], bar: ['bar', 'materials'], fish: ['fish', 'materials'], herb: ['leaf', 'materials'], hide: ['paw', 'materials'], essence: ['wisp', 'materials'], material: ['gem', 'materials'], seed: ['leaf', 'materials'], memory: ['wisp', 'materials'], food: ['cooked', 'supplies'], potion: ['flask', 'supplies'], rune: ['rune', 'materials'], gear: ['shield', 'gear'], rare: ['gem', 'relics'], tool: ['', 'gear'] };
 const VERB = { forestry: ['Start', 'Felling'], quarrying: ['Start', 'Mining'], angling: ['Start', 'Fishing'], farming: ['Start', 'Harvesting'], beastcraft: ['Start', 'Tracking'], leyweaving: ['Start', 'Weaving'], forging: ['Make', 'Forging'], provisioning: ['Cook', 'Cooking'] };
+const verb = id => VERB[id] || ['Start', 'Training at'];
+const BLURB = {
+  artificing: 'Shape useful wards and lenses from gathered materials.', bowcraft: 'Carve and string bows from regional timber.',
+  apothecary: 'Infuse herbs into preparations for the road.', runecrafting: 'Inscribe gathered essence into runes.',
+  homesteading: 'Build fittings and furnishings from local supplies.', aethertech: 'Assemble devices from worked materials.',
+  wayfaring: 'Train routes from quiet roads to the outer verge.', shadowcraft: 'Practice stealth and claim tokens from difficult heists.',
+  bounty: 'Take on contracts across the realm.', delving: 'Explore ruins and bring back fragments.',
+  vanguard: 'Drill and take on stronger challengers.', might: 'Build strength through increasingly difficult trials.',
+  bulwark: 'Hold defensive positions across the realm.', marksmanship: 'Practice accuracy at ranges and in the field.',
+  arcana: 'Shape stronger weaves in regional circles.', devotion: 'Keep vigils and gather blessings.',
+  soulbinding: 'Form bonds with spirits and companions.', gravebinding: 'Listen to echoes and guide restless spirits.',
+  relicLore: 'Survey ruins for lost relic shards.', seafaring: 'Chart routes from home waters to the far edge.',
+  pyromancy: 'Tend pyres with timber from each region.'
+};
 const FRAME = ['slate', 'slate', 'verdigris', 'verdigris', 'bronze', 'bronze', 'cyan', 'cyan', 'gold', 'pinnacle'];
 
 const svg = (id, color, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"${color ? ` style="color:${color}"` : ''} aria-hidden="true"><path d="${ICONS[id] || ICONS.rune}"/></svg>`;
 // V1's emblem: a tinted glyph with a dark ink outline over a faint glow.
 const emblem = (id, color) => `<svg class="em" viewBox="-7 -7 38 38" fill="none" stroke-linecap="round" stroke-linejoin="round" style="--t:${color}" aria-hidden="true"><path d="${ICONS[id] || ICONS.rune}" stroke="#07080B" stroke-width="4.6"/><path d="${ICONS[id] || ICONS.rune}" stroke="${color}" stroke-width="1.9" fill="${color}" fill-opacity=".16"/></svg>`;
-const itemIcon = it => it.tool ? TOOL_ICON[it.tool.slot] : it.id === 'tide_pearl' ? 'pearl' : KIND[it.kind][0];
+const itemIcon = it => it.tool ? TOOL_ICON[it.tool.slot] : it.id === 'tide_pearl' ? 'pearl' : (KIND[it.kind] || KIND.material)[0];
 const nodeIcon = n => n.group === 'Trees' ? 'tree' : itemIcon(E.ITEMS[n.outputs[0][0]]);
 const nodeTint = n => E.ITEMS[n.outputs[0][0]].color;
 const artisan = id => E.SKILLS[id].pillar === 'artisan';
@@ -65,7 +79,7 @@ function top() {
   const rightOpen = matchMedia('(min-width: 1024px)').matches ? !ui.rightCollapsed : ui.drawer === 'right' || ui.mob === 'right';
   put('r-top', `<button class="chip nav-t" data-k="dl" data-act="drawer" data-id="side"><b>Skills</b></button><div class="chip lvl"><span>Total level</span><b>${total}</b></div><button class="chip nav-r vault-toggle" data-k="dr" data-act="rightpanel" aria-controls="right" aria-expanded="${rightOpen}">${svg('vault')}<b>${rightOpen ? 'Hide Vault' : 'Show Vault'}</b></button>`);
   const n = S.act && E.NODES[S.act.node];
-  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button>`
+  put('r-banner', n ? `<button class="ban" data-k="ban" data-act="skill" data-id="${n.skill}">${svg(nodeIcon(n), nodeTint(n))}<div><b>${verb(n.skill)[1]} ${n.name}</b><small>${fmt(rates(n).xp)} XP/hr${S.act.left ? ` · ${S.act.left} left` : ''}</small><div class="bar thin"><i id="p-top"></i></div></div></button>`
     : `<div class="ban idle">${svg('clock')}<div><b>Idle</b><small>Pick a task. It keeps running while you are away, up to 24 hours.</small></div></div>`);
 }
 
@@ -97,7 +111,7 @@ const sample = id => S.act && E.NODES[S.act.node].skill === id ? E.NODES[S.act.n
 
 function head() {
   const id = ui.skill, [ic, c, desc] = LOOK[id], p = progress(id), n = S.act && E.NODES[S.act.node], mine = n && n.skill === id, r = mine && rates(n).xp / 3600;
-  put('r-head', `<div class="hd" style="--c:${c}"><div class="hd-ic">${emblem(ic, c)}</div><div class="hd-t"><h1>${E.SKILLS[id].name}</h1><p>${desc}</p></div><div class="hd-lv"><div class="num ${p.lv >= 99 ? 'gold' : ''}"><span>${p.lv}</span> <small>/ ${E.MAX_LEVEL}</small></div><div class="bar xpbar"><i id="h-bar"></i></div><div class="sub" id="h-xp"></div><div class="eta" id="h-eta"></div></div></div>`);
+  put('r-head', `<div class="hd" style="--c:${c}"><div class="hd-ic">${emblem(ic, c)}</div><div class="hd-t"><h1>${E.SKILLS[id].name}</h1><p>${desc || BLURB[id]}</p></div><div class="hd-lv"><div class="num ${p.lv >= 99 ? 'gold' : ''}"><span>${p.lv}</span> <small>/ ${E.MAX_LEVEL}</small></div><div class="bar xpbar"><i id="h-bar"></i></div><div class="sub" id="h-xp"></div><div class="eta" id="h-eta"></div></div></div>`);
   $('h-bar').style.width = p.pct + '%';
   set($('h-xp'), p.next ? `${fmt(p.into)} / ${fmt(p.size)} XP · ${fmt(Math.ceil(p.size - p.into))} to go` : `${fmt(p.xp)} XP · level cap reached`);
   const eta = mine && p.next ? `<span>Next level in <b>${span((p.size - p.into) / r)}</b></span>${p.lv < 99 ? `<span><b>${span((E.XP_TABLE[99] - p.xp) / r)}</b> to 99</span>` : ''}` : '';
@@ -112,7 +126,7 @@ function live() {
   const n = S.act && E.NODES[S.act.node];
   if (!n) return put('r-live', '');
   const need = E.actionsRequired(S, n), unit = n.skill === 'forestry' ? 'progress' : 'actions', out = E.ITEMS[n.outputs[0][0]];
-  put('r-live', `<div class="meter work" style="--c:${nodeTint(n)}"><div class="work-heading">${svg(nodeIcon(n), nodeTint(n))}<div><b>${VERB[n.skill][1]} ${n.name}</b><small>${n.place ? `${n.place} · ` : ''}${fmt(rates(n).xp)} XP/hr</small></div></div><div class="work-controls"><div class="work-progress"><div class="w-h"><span>Next ${out.name}</span><span class="w-n"><b id="w-n">0</b> / ${need} ${unit}</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="${unit} toward the next ${out.name}" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="0"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button></div></div>`);
+  put('r-live', `<div class="meter work" style="--c:${nodeTint(n)}"><div class="work-heading">${svg(nodeIcon(n), nodeTint(n))}<div><b>${verb(n.skill)[1]} ${n.name}</b><small>${n.place ? `${n.place} · ` : ''}${fmt(rates(n).xp)} XP/hr</small></div></div><div class="work-controls"><div class="work-progress"><div class="w-h"><span>Next ${out.name}</span><span class="w-n"><b id="w-n">0</b> / ${need} ${unit}</span></div><div class="bar big act-bar" id="w-bar" role="progressbar" aria-label="${unit} toward the next ${out.name}" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="0"><i id="w-fill"></i>${need <= 80 ? `<u style="--n:${need}"></u>` : ''}</div></div><button class="btn stop" data-k="stop" data-act="stop">${svg('stop')}Stop</button></div></div>`);
 }
 function forestCard(n) {
   const locked = !E.canWork(S, n), running = S.act && S.act.node === n.id, r = rates(n);
@@ -144,7 +158,7 @@ function body() {
     const lock = !E.canWork(S, n), on = S.act && S.act.node === n.id, can = E.hasInputs(S, n), out = E.ITEMS[n.outputs[0][0]], r = rates(n);
     const row = lock ? `<div class="act-s">Unlocks at ${E.SKILLS[n.skill].name} ${n.levelReq}${n.place ? ` · ${n.place}` : ''}</div>`
       : `<div class="act-s"><b class="cy">${fmt(r.xp)}</b> XP/hr · <b>${fmt(r.items)}</b> items/hr</div><div class="act-s"><b>${r.need}</b> ${n.skill === 'forestry' ? 'progress' : 'actions'}${r.need < n.baseActionsRequired ? ` <s class="dim">${n.baseActionsRequired}</s>` : ''} · ~${one(r.secs)} s · ${one(n.xpPerCompletion + r.need * n.xpPerAction)} XP ${n.burn ? 'a batch' : 'each'}</div>${n.burn ? `<div class="act-s">Heals ${out.heals} each · ${Math.round(E.burnChance(S, n) * 100)}% burn</div>` : n.place ? `<div class="act-s dim">${n.place}${n.profile ? ` · ${n.profile === 'steady' ? 'Steady logs' : n.profile === 'xp' ? 'Faster XP' : 'Specialty materials'}` : ''}</div>` : ''}<div class="ios">${n.inputs.map(([id, q]) => `<span class="io" data-need="${id}" data-q="${q}">${svg(itemIcon(E.ITEMS[id]), E.ITEMS[id].color)}${E.ITEMS[id].name}<em></em></span>`).join('')}${n.inputs.length ? '<span class="arr">→</span>' : ''}<span class="io">${svg(itemIcon(out), out.color)}${n.outputs[0][1] > 1 ? n.outputs[0][1] + ' ' : ''}${out.name}</span></div>${n.bonusDrops ? `<div class="act-s">Possible extras: ${n.bonusDrops.map(d => `${E.ITEMS[d.item].name} (1 in ${d.oneIn})`).join(', ')} · Bird's nest (1 in 256)</div>` : ''}`;
-    return `<div class="act ${on ? 'on' : ''} ${lock ? 'locked' : ''}"><div class="act-ic">${svg(nodeIcon(n), lock ? '#5B6068' : nodeTint(n))}</div><div class="act-m"><div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>${row}</div>${lock ? `<span class="lockic">${svg('lock')}</span>` : on ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}" ${can ? '' : 'disabled'}>${VERB[n.skill][0]}</button>`}</div>`;
+    return `<div class="act ${on ? 'on' : ''} ${lock ? 'locked' : ''}"><div class="act-ic">${svg(nodeIcon(n), lock ? '#5B6068' : nodeTint(n))}</div><div class="act-m"><div class="act-n">${n.name}<span class="lvl">Lv ${n.levelReq}</span></div>${row}</div>${lock ? `<span class="lockic">${svg('lock')}</span>` : on ? `<span class="tag gold running">${svg('clock')}Running</span>` : `<button class="btn gold" data-k="${n.id}" data-act="start" data-id="${n.id}" ${can ? '' : 'disabled'}>${verb(n.skill)[0]}</button>`}</div>`;
   }).join('')}</div>`);
   for (const e of document.querySelectorAll('[data-need]')) { const have = S.bank[e.dataset.need] || 0; set(e.lastChild, `${fmt(have)}/${e.dataset.q}`); e.classList.toggle('short', have < +e.dataset.q); }
 }
@@ -178,13 +192,23 @@ function detail(it) {
     return `<p>${n.name}: ${a} to <b class="${b < a ? 'ok' : b > a ? 'neg' : ''}">${b}</b> actions.</p><div class="d-a"><button class="btn gold" data-act="equip" data-id="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Equip' : `Needs ${E.SKILLS[it.tool.skill].name} ${it.tool.levelReq}`}</button></div>`;
   }
   const uses = [...new Set(Object.values(E.NODES).filter(n => n.inputs.some(([id]) => id === it.id)).map(n => n.name))];
-  return `${it.heals ? `<p>Heals ${it.heals}. Eating arrives with combat.</p>` : ''}${uses.length ? `<p>Used for ${uses.slice(0, 6).join(', ')}${uses.length > 6 ? ` and ${uses.length - 6} more` : ''}.</p>` : it.heals ? '' : '<p>No use yet. Keep it for a skill still to come.</p>'}`;
+  return `${it.heals ? `<p>Heals ${it.heals}.</p>` : ''}${uses.length ? `<p>Used for ${uses.slice(0, 6).join(', ')}${uses.length > 6 ? ` and ${uses.length - 6} more` : ''}.</p>` : it.heals ? '' : '<p>A training reward. More uses can be added as skills grow.</p>'}`;
+}
+function talents() {
+  const id = ui.skill, t = E.TALENTS[id], lv = E.level(S, id), a = E.abilityState(S, id);
+  const perkText = t.perkEffect === 'yield' ? '5% chance of one extra primary item per completion' : '5% more completion XP';
+  const abilityText = t.abilityEffect === 'yield' ? 'One extra primary item for each of the next 3 completions'
+    : t.abilityEffect === 'conserve' ? 'Use no recipe materials for the next 3 completions' : '25% more completion XP for the next 3 completions';
+  const active = S.act && E.NODES[S.act.node].skill === id;
+  const label = lv < t.abilityLevel ? `Unlocks at level ${t.abilityLevel}` : a.charges ? `${a.charges} charges left`
+    : a.cooldown ? `${a.cooldown} completions to recharge` : active ? 'Activate' : 'Start a task first';
+  put('r-talents', `<section class="talents" aria-label="${E.SKILLS[id].name} perks and abilities"><div><small>PERK · LEVEL ${t.perkLevel}</small><b>${t.perk}</b><span>${perkText}</span><em>${lv >= t.perkLevel ? 'Active' : `Unlocks at level ${t.perkLevel}`}</em></div><div><small>ABILITY · LEVEL ${t.abilityLevel}</small><b>${t.ability}</b><span>${abilityText}</span><button class="btn ${lv >= t.abilityLevel && !a.charges && !a.cooldown && active ? 'gold' : ''}" data-k="ability-${id}" data-act="ability" data-id="${id}" ${lv < t.abilityLevel || a.charges || a.cooldown || !active ? 'disabled' : ''}>${label}</button></div></section>`);
 }
 function mob() { put('r-mob', [['side', 'book', 'Skills'], ['stage', 'd20', 'Active'], ['right', 'vault', 'Vault']].map(([id, ic, l]) => `<button class="${ui.mob === id ? 'on' : ''}" data-k="m-${id}" data-act="mob" data-id="${id}" aria-pressed="${ui.mob === id}">${svg(ic)}${l}</button>`).join('')); }
 
 function draw() {
   document.body.dataset.mob = ui.mob; document.body.dataset.drawer = ui.drawer; document.body.dataset.right = ui.rightCollapsed ? 'collapsed' : 'open';
-  top(); side(); notice(); head(); tabs(); live(); body(); right(); mob();
+  top(); side(); notice(); head(); tabs(); live(); talents(); body(); right(); mob();
 }
 function bars() {                             // every frame: glide between ticks
   if (!S.act) return;
@@ -214,7 +238,7 @@ function catchUp(gap) {
   const o = E.offlineTicks(0, gap), n = S.act && E.NODES[S.act.node]; carry = o.carryMs; if (!n || !o.ticks) return;
   const r = E.advance(S, o.ticks); if (gap < 60000) return react(r);
   const row = (it, v, cls) => `<div class="wrow ${cls}">${svg(itemIcon(it), it.color)}<span>${it.name}</span><b>${v}</b></div>`;
-  away('While you were away', `<p>${VERB[n.skill][1]} ${n.name} for <b>${span(Math.min(r.ticks, E.OFFLINE_CAP_TICKS))}</b>${o.capped ? '. Only the first 24 hours count' : r.stopped === 'materials' ? ', until you ran out of materials' : ''}.</p><div class="wb-g"><div><h4>Experience</h4>${Object.entries(r.xp).map(([k, v]) => `<div class="wrow">${svg(LOOK[k][0], LOOK[k][1])}<span>${E.SKILLS[k].name}</span>${r.levels.length ? `<em class="lvup">${r.levels[0].from} → ${r.levels[r.levels.length - 1].to}</em>` : ''}<b>${fmt(v / 1000)} XP</b></div>`).join('')}</div><div><h4>Items</h4>${Object.entries(r.gained).map(([k, v]) => row(E.ITEMS[k], '+' + fmt(v), '')).join('')}${r.burnt ? `<div class="wrow used"><span>Burnt</span><b>${fmt(r.burnt)}</b></div>` : ''}${Object.entries(r.spent).map(([k, v]) => row(E.ITEMS[k], '−' + fmt(v), 'used')).join('')}</div></div>`);
+  away('While you were away', `<p>${verb(n.skill)[1]} ${n.name} for <b>${span(Math.min(r.ticks, E.OFFLINE_CAP_TICKS))}</b>${o.capped ? '. Only the first 24 hours count' : r.stopped === 'materials' ? ', until you ran out of materials' : ''}.</p><div class="wb-g"><div><h4>Experience</h4>${Object.entries(r.xp).map(([k, v]) => `<div class="wrow">${svg(LOOK[k][0], LOOK[k][1])}<span>${E.SKILLS[k].name}</span>${r.levels.length ? `<em class="lvup">${r.levels[0].from} → ${r.levels[r.levels.length - 1].to}</em>` : ''}<b>${fmt(v / 1000)} XP</b></div>`).join('')}</div><div><h4>Items</h4>${Object.entries(r.gained).map(([k, v]) => row(E.ITEMS[k], '+' + fmt(v), '')).join('')}${r.burnt ? `<div class="wrow used"><span>Burnt</span><b>${fmt(r.burnt)}</b></div>` : ''}${Object.entries(r.spent).map(([k, v]) => row(E.ITEMS[k], '−' + fmt(v), 'used')).join('')}</div></div>`);
 }
 function pump() {
   if (paused) return; const now = Date.now(), dt = Math.max(0, now - last); last = now;
@@ -233,6 +257,7 @@ const ACT = {
   spot: id => { ui.spots[id] = !(ui.spots[id] ?? (S.act && S.act.node === id)); },
   rtab: id => { ui.tab = id; }, filter: id => { ui.filter = id; }, pick: id => { ui.pick = ui.pick === id ? null : id || null; },
   start: id => { const err = E.start(S, id, artisan(E.NODES[id].skill) ? ui.qty : null); if (err) toast('bad', err); else carry = 0; },
+  ability: id => { const err = E.useAbility(S, id); if (err) toast('bad', err); else toast('gold', `${E.TALENTS[id].ability} is active for three completions.`, LOOK[id][0]); },
   stop: () => E.stop(S), speed: id => { speed = +id; }, away: id => catchUp(+id * 3600000), close: () => { $('modal').hidden = true; },
   equip: id => { const it = E.ITEMS[id], n = sample(it.tool.skill), a = E.actionsRequired(S, n), err = E.equip(S, id); if (err) return toast('bad', err); ui.pick = null; toast('gold', `${it.name} equipped. ${n.name}: ${a} to ${E.actionsRequired(S, n)} actions.`, TOOL_ICON[it.tool.slot]); },
   skip: () => { for (const k in S.xp) S.xp[k] = Math.max(S.xp[k], E.XP_TABLE[10] * 1000); for (const [id, q] of [['iron_bar', 3], ['iron_ore', 6], ['oak_log', 4]]) S.bank[id] = Math.max(S.bank[id] || 0, q); ui.skill = 'forging'; ui.group.forging = 'Hatchets'; ui.qty = 1; ui.mob = 'stage'; ui.drawer = ''; toast('gold', 'Level 10 reached. Make the Iron hatchet, then equip it.', 'hammer'); },

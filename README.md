@@ -2,7 +2,7 @@
 
 An idle RPG where each resource takes a set number of actions and better tools cut that number. V3 is a fresh start: it keeps RuneStone's names, but no code, mechanics or saves from V1 or V2.
 
-Playable now: all six gathering skills and Forging, across 10 tiers. Forestry has distinct regional stands, perfect cuts, and side materials.
+Playable now: all 29 skills. The 22 newly enabled skills each have five level-gated training methods and original rewards. All skills have a level-20 perk and a level-30 activated ability. Forestry has distinct regional stands, perfect cuts, and side materials.
 
 ## Run it
 
@@ -17,7 +17,7 @@ npm run build   # writes dist/index.html, open it in a browser
 
 | Path | What it holds |
 | --- | --- |
-| `content/` | Tiers, skills, gathering resources, locations, and Forestry stands as JSON. Balance changes start here. |
+| `content/` | Tiers, skills, gathering resources, locations, Forestry stands, training methods, and talents as JSON. Balance changes start here. |
 | `src/engine.js` | All game rules. No page access, no timers. |
 | `src/schema.ts` | Types for skills, nodes, items, tools and saves. |
 | `src/index.html` | Page shell. The build fills in the styles and scripts. |
