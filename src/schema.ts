@@ -16,7 +16,7 @@ export interface Skill {
   id: SkillId;            // permanent: saves depend on it
   name: string;           // display only: safe to rename
   pillar: Pillar;
-  status: 'live' | 'planned';  // planned skills are listed, not simulated
+  status: 'live' | 'planned';  // roster ids may be enabled as content is added
   toolSlot?: ToolSlot;    // absent for skills without a tool
 }
 
@@ -55,11 +55,20 @@ export interface Tool {
 
 interface ItemBase { id: ItemId; name: string; tier: number; color: string }
 export type Item =
-  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'fish' | 'herb' | 'hide' | 'essence' | 'material' | 'seed' | 'memory' | 'rare' })
+  | (ItemBase & { kind: 'log' | 'ore' | 'bar' | 'fish' | 'herb' | 'hide' | 'essence' | 'material' | 'seed' | 'memory' | 'rare' | 'rune' })
   | (ItemBase & { kind: 'tool'; tool: Tool })
-  | (ItemBase & { kind: 'food'; heals: number })
-  | (ItemBase & { kind: 'potion'; modifiers: readonly Modifier[]; durationTicks: number })
-  | (ItemBase & { kind: 'gear'; slot: string; modifiers: readonly Modifier[] });
+  | (ItemBase & { kind: 'food'; heals?: number })
+  | (ItemBase & { kind: 'potion'; modifiers?: readonly Modifier[]; durationTicks?: number })
+  | (ItemBase & { kind: 'gear'; slot?: string; modifiers?: readonly Modifier[] });
+
+export interface Talent {
+  perk: string;
+  ability: string;
+  perkLevel: number;
+  abilityLevel: number;
+  perkEffect: 'yield' | 'insight';
+  abilityEffect: 'yield' | 'insight' | 'conserve';
+}
 
 /** Tools own actionMult. Everything else goes through these. */
 export interface Modifier {
@@ -74,6 +83,7 @@ export interface SaveState {
   rolls: number;
   xp: Record<SkillId, Milli>;
   bank: Record<ItemId, number>;
+  abilities: Partial<Record<SkillId, { charges: number; cooldown: number }>>;
   equip: Partial<Record<ToolSlot, ItemId>>;
   haste: Permille;               // extra actions per tick
   act: { node: NodeId; p: Milli; left: number | null } | null;
